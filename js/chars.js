@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as skClone} from 'three/addons/utils/SkeletonUtils.js';
 import {human} from './gi.js';
+import {LITE} from './lite.js';
 
 const gltf = new GLTFLoader();
 // Models, clips and textures travel as JSON files: {file name: base64 data}
 const pack = {};
 export const loadPack = async on => {
-  const got = [0, 0, 0, 0], size = 31.4e6, sum = a => a.reduce((x, y) => x + y, 0);
-  await Promise.all(['models-1', 'models-2', 'textures-1', 'textures-2'].map(async (k, i) => {
+  const files = LITE ? ['lite-1', 'lite-2'] : ['models-1', 'models-2', 'textures-1', 'textures-2'], got = files.map(() => 0), size = LITE ? 11.06e6 : 31.4e6, sum = a => a.reduce((x, y) => x + y, 0);
+  await Promise.all(files.map(async (k, i) => {
     const r = await fetch(`assets/${k}.json`); if (!r.ok) throw new Error(k + ' ' + r.status);
     const rd = r.body.getReader(), parts = []; for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got[i] += value.length; on?.(Math.min(1, sum(got) / size)); }
     Object.assign(pack, JSON.parse(await new Blob(parts).text()));
@@ -17,7 +18,7 @@ export const loadPack = async on => {
 };
 const file = n => { const b = atob(pack[n]), u = new Uint8Array(b.length); for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i); delete pack[n]; return u.buffer; };
 const glb = n => gltf.parseAsync(file(n), '');
-export const CROWD = ['Female_Adult_02', 'Female_Adult_03', 'Female_Adult_05', 'Female_Adult_07', 'Female_Adult_08', 'Male_Adult_02', 'Male_Adult_09', 'Male_Adult_10', 'Male_Adult_12', 'Male_Adult_14', 'Male_Adult_16', 'Male_Adult_20'];
+export const CROWD = LITE ? ['Female_Adult_05', 'Male_Adult_09', 'Male_Adult_14', 'Female_Adult_02', 'Male_Adult_02', 'Female_Adult_07', 'Male_Adult_16'].slice(0, LITE > 1 ? 5 : 7) : ['Female_Adult_02', 'Female_Adult_03', 'Female_Adult_05', 'Female_Adult_07', 'Female_Adult_08', 'Male_Adult_02', 'Male_Adult_09', 'Male_Adult_10', 'Male_Adult_12', 'Male_Adult_14', 'Male_Adult_16', 'Male_Adult_20'];
 const NO_OPACITY = ['Female_Child_01', 'Male_Child_01', 'Male_Adult_12', 'Male_Adult_14', 'Male_Adult_16', 'Male_Adult_20'];
 
 export const loadTex = async (url, srgb = true) => {
@@ -37,6 +38,8 @@ export const loadAnims = async () => {
 const templates = {};
 export const loadChar = async name => {
   if (templates[name]) return templates[name];
+  // on a phone every playable character is a small file of its own, fetched when chosen
+  if (!pack[name + '.glb']) { const r = await fetch(`assets/star-${name}.json`); if (!r.ok) throw new Error(name + ' ' + r.status); Object.assign(pack, await r.json()); }
   const P = name, has = !NO_OPACITY.includes(name);
   const [g, bc, hc, bn, hn, oc] = await Promise.all([
     glb(P + '.glb'), loadTex(P + '_body_color.webp'), loadTex(P + '_head_color.webp'),

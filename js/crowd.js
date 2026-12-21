@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {CROWD, loadChar, Person, dress} from './chars.js';
 import {OFF, human, shine} from './gi.js';
+import {LITE, rest} from './lite.js';
 import {SEG, at, segAt, LANES, GATE, DOORS, BLUE_DOORS} from './path.js';
 
 const R = (a, b) => a + Math.random() * (b - a), PI = Math.PI;
@@ -82,21 +83,23 @@ export class Crowd {
   static async make(scene, onLoad) {
     const C = new Crowd(); C.scene = scene; C.all = []; C.foes = []; C.triggers = [];
     const T = []; await Promise.all(CROWD.map(async n => { const t = await loadChar(n); T.push(t); onLoad?.(); }));
-    for (let round = 0; round < 5; round++) for (const [i, t] of T.entries()) {
+    for (let round = 0; round < (LITE ? 5 : 4); round++) for (const [i, t] of T.entries()) {
       let mats = t.mats; if (round) { t.alt ||= {...t.mats, body: Object.assign(t.mats.body.clone(), {map: recolour(t.mats.body.map, R(1.6, 4.4))})}; mats = round === 1 ? t.alt : (i + round) % 2 ? t.mats : t.alt; }
       const n = new Npc(t, mats); scene.add(n.root); C.all.push(n);
     }
     C.all.sort(() => Math.random() - .5); return C;
   }
   // show everybody and everything once while loading, so that nothing has to be prepared mid-run
-  warm(draw) {
+  async warm(draw) {
     const kinds = [null, ...Object.keys(PROPS), 'sneeze']; this.all.forEach((n, i) => { n.root.position.set((i % 10) - 5, 0, -(i / 10 | 0)); n.root.visible = true; n.prop(kinds[i % kinds.length]); n.root.updateMatrixWorld(true); });
     for (let r = 0; r < 3; r++) for (const k in PROPS) propOf(k);
-    for (const k of [.6, 1]) { this.all.forEach(n => { n.fade(k); for (const m of n.p.meshes) m.castShadow = m.userData.k !== 'opacity'; }); draw(); }
+    for (const k of [.6, 1]) { this.all.forEach(n => { n.fade(k); for (const m of n.p.meshes) m.castShadow = m.userData.k !== 'opacity'; }); await draw(); await rest(); }
     this.all.forEach(n => { n.prop(null); n.root.visible = false; });
   }
   clear() { for (const n of this.all) { n.live = false; n.root.visible = false; } for (const f of this.foes) f.gone(); this.triggers = []; }
   get live() { return this.all.concat(this.foes).filter(n => n.live); }
+  // passengers of the station: one in five stays at home, two in five on a phone short of memory
+  put(o) { this.nth = (this.nth || 0) + 1; if (!o.tag && !(this.nth % 5 && (LITE < 2 || this.nth % 5 !== 2))) return null; return this.add(o); }
   // o: s, x, dir, v (speed), mode walk|stand|ride|path, prop, pts, face
   add(o) {
     const use = {}; for (const m of this.all) if (m.live) use[m.p.t.name] = (use[m.p.t.name] || 0) + 1;
@@ -184,13 +187,13 @@ export class Crowd {
 // Everything keeps time. People come in rows with one gap, and the gap moves
 // one place to the right with every row, so the next opening can be read ahead.
 export function populate(C, st, api) {
-  const S = SEG, W = (s, x, dir, v, o = {}) => C.add({s, x, dir, v, ...o}), stand = (s, x, face, o = {}) => C.add({s, x, face, mode: 'stand', ...o});
+  const S = SEG, W = (s, x, dir, v, o = {}) => C.put({s, x, dir, v, ...o}), stand = (s, x, face, o = {}) => C.put({s, x, face, mode: 'stand', ...o});
   const rows = (s, step, lanes, gaps, v, o = {}) => gaps.forEach((g, i) => lanes.forEach((x, k) => { if (k !== g) W(s + i * step, x, -1, v, {lim: [x - .16, x + .16], prop: o.prop && (i + k) % 4 === 1 ? o.prop[(i + k >> 2) % o.prop.length] : null, ...o.x}); }));
   // street
   W(5.4, .9, 1, .95, {prop: 'backpack', f: false}); W(6.6, -1.1, -1, 1.1, {lim: [-1.8, -.5]}); stand(3.6, -1.7, 1.2, {prop: 'phone'});
   // long escalator: stand on the right, walk on the left; the stairs zigzag
   const e = S.esc1.s0;
-  for (let i = 0; i < 7; i++) C.add({s: e + 1.2 + i * 1.75, x: i === 4 ? .84 : 1.36, mode: 'ride', lim: [.7, 1.4], prop: [null, 'phone', 'umbrella', null][i % 4]});
+  for (let i = 0; i < 7; i++) C.put({s: e + 1.2 + i * 1.75, x: i === 4 ? .84 : 1.36, mode: 'ride', lim: [.7, 1.4], prop: [null, 'phone', 'umbrella', null][i % 4]});
   for (let i = 0; i < 5; i++) W(e + 4 + i * 3, i % 2 ? -1.5 : -.65, -1, .8, {lim: [-1.8, -.3], prop: i === 2 ? 'drink' : null});
   // the bottom of the escalator: rush hour from the first step
   C.on(e + 5, () => {
@@ -210,22 +213,22 @@ export function populate(C, st, api) {
   C.on(S.hall.s0 + 9, () => api.tip('閘門在排隊，最旁邊那一道最短', 'queue'));
   C.on(S.hall.s0 + 5, () => {
     const c = S.conc.s0, open = LANES.filter((_, i) => api.lanes[i]);
-    [0, 1, 2].forEach(i => [-2.7, -.9, .9, 2.7].forEach((x, k) => { if (k === i + 1) return; const L = open[k % open.length]; C.add({s: c + 18.5 + i * 2.7, x, mode: 'path', v: 1, prop: i === 1 && k === 0 ? 'umbrella' : i === 2 && k === 1 ? 'backpack' : null, pts: [[GATE + 2.6, x], [GATE + 1.1, L], [GATE - 1.4, L], [c + 1, x], [S.hall.s0 + 2, clamp(x, -1.8, 1.4)]]}); }));
+    [0, 1, 2].forEach(i => [-2.7, -.9, .9, 2.7].forEach((x, k) => { if (k === i + 1) return; const L = open[k % open.length]; C.put({s: c + 18.5 + i * 2.7, x, mode: 'path', v: 1, prop: i === 1 && k === 0 ? 'umbrella' : i === 2 && k === 1 ? 'backpack' : null, pts: [[GATE + 2.6, x], [GATE + 1.1, L], [GATE - 1.4, L], [c + 1, x], [S.hall.s0 + 2, clamp(x, -1.8, 1.4)]]}); }));
     W(c + 12.5, 1.5, 1, .6, {prop: 'suitcase'}); W(c + 15, -1.4, 1, .6, {prop: 'zombie'});
   });  C.on(S.conc.s0 + 10, () => {
-    const q = S.esc2.s0; for (let i = 0; i < 4; i++) C.add({s: q + .8 + i * 1.8, x: 1.36, mode: 'ride', lim: [.7, 1.4], prop: i % 2 ? 'phone' : null}); for (const [d, x] of [[4, -1.5], [7, -.65]]) W(q + d, x, -1, .75, {lim: [-1.8, -.3]});
+    const q = S.esc2.s0; for (let i = 0; i < 4; i++) C.put({s: q + .8 + i * 1.8, x: 1.36, mode: 'ride', lim: [.7, 1.4], prop: i % 2 ? 'phone' : null}); for (const [d, x] of [[4, -1.5], [7, -.65]]) W(q + d, x, -1, .75, {lim: [-1.8, -.3]});
     const b = S.blue.s0; for (const [d, x, p] of [[3.4, 3.7, 'phone'], [8.4, -3.7, null], [9.3, 3.8, 'umbrella'], [14.2, 3.7, 'phone'], [20.4, -3.8, 'backpack'], [20.9, 3.6, null]]) stand(b + d, x, Math.sign(x) * PI / 2, {prop: p});
   });
   // doors open: one wave per set of doors, front to back, all heading for the one staircase
   C.on(S.esc2.s0 + 4.5, () => { api.blueOpen(); const b = S.blue.s0, end = S.blue.s1;
-    BLUE_DOORS.slice(1, 6).forEach((d, i) => { for (let k = 0; k < 2; k++) C.add({s: b + d + (k ? .25 : -.25), x: -5.7 - k * .5, mode: 'path', v: 1.15, wait: .5 + i * .8 + k * 1.1, prop: k === 0 && i === 2 ? 'umbrella' : k === 1 && i === 3 ? 'backpack' : null, pts: [[b + d, -4], [b + d + 3, k ? -.9 : -2.2], [end - 1.6, k ? 1.6 : .7], [end + .5, k ? 1.5 : .7], [S.stair.s1 + 3, k ? 1.5 : .7], [S.pass.s0 + 5, 1]]}); });
+    BLUE_DOORS.slice(1, 6).forEach((d, i) => { for (let k = 0; k < 2; k++) C.put({s: b + d + (k ? .25 : -.25), x: -5.7 - k * .5, mode: 'path', v: 1.15, wait: .5 + i * .8 + k * 1.1, prop: k === 0 && i === 2 ? 'umbrella' : k === 1 && i === 3 ? 'backpack' : null, pts: [[b + d, -4], [b + d + 3, k ? -.9 : -2.2], [end - 1.6, k ? 1.6 : .7], [end + .5, k ? 1.5 : .7], [S.stair.s1 + 3, k ? 1.5 : .7], [S.pass.s0 + 5, 1]]}); });
   });
   C.on(S.blue.s0 + 9, () => {
     // the packed stair: a zigzag on the way up, another on the way down
     const q = S.stair.s0; for (let i = 0; i < 9; i++) W(q + .5 + i * .98, i % 2 ? .62 : 1.52, 1, .52, {lim: i % 2 ? [.45, .8] : [1.35, 1.7], prop: i === 2 ? 'backpack' : i === 5 ? 'phone' : i === 7 ? 'umbrella' : null});
     for (let i = 0; i < 9; i++) W(q + 1.2 + i * 1.35, i % 2 ? -.7 : -1.5, -1, .62, {lim: [-1.8, -.32], prop: i === 1 ? 'umbrella' : null});
   });
-  C.on(S.blue.s0 + 16, () => { api.blueRight(); const b = S.blue.s0; rows(b + 27.5, 2.6, [-2.4, -.8, .8, 2.4], [2, 3], 1.1, {prop: ['drink']}); for (const [d, w] of [[26.4, .4], [32.4, .2], [32.4, 1.3]]) C.add({s: b + d, x: 5.8, mode: 'path', v: 1.15, wait: 3.4 + w, pts: [[b + d, 4], [S.blue.s1 - 2.2, 2], [S.blue.s1 + .4, 1.1], [S.stair.s1 + 3, 1.2], [S.pass.s0 + 5, 1]]}); });
+  C.on(S.blue.s0 + 16, () => { api.blueRight(); const b = S.blue.s0; rows(b + 27.5, 2.6, [-2.4, -.8, .8, 2.4], [2, 3], 1.1, {prop: ['drink']}); for (const [d, w] of [[26.4, .4], [32.4, .2], [32.4, 1.3]]) C.put({s: b + d, x: 5.8, mode: 'path', v: 1.15, wait: 3.4 + w, pts: [[b + d, 4], [S.blue.s1 - 2.2, 2], [S.blue.s1 + .4, 1.1], [S.stair.s1 + 3, 1.2], [S.pass.s0 + 5, 1]]}); });
   C.on(S.stair.s0 + 1, () => api.tip('樓梯是之字形：一個靠左、一個靠右，跟著穿', 'zig'));
   C.on(S.stair.s0 + 2, () => { const p = S.pass.s0; rows(p - 1, 3, [-1.5, 0, 1.5], [0, 1, 2], 1.1, {prop: ['backpack']}); });
   C.on(S.land2.s0, () => { const o = S.orange.s0; for (const d of DOORS) for (const [a, x, p] of [[-1.35, 3.9, 'phone'], [1.35, 3.9, null], [-1.4, 3.2, 'backpack'], [1.5, 3.1, 'phone']]) if (d > DOORS[0] && d < DOORS[4] ? d !== DOORS[1] || x > 3.5 : x > 3.5 && a > 0) stand(d + a, x, PI / 2, {prop: p, tag: 'queue'}); W(o + 11, -1.8, -1, 1.1, {prop: 'umbrella'}); W(o + 14, -1.0, -1, 1.1); });

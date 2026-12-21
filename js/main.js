@@ -9,6 +9,7 @@ import {makeFoes, placeFoes, FOES, crouch, sit, hang, lap} from './foes.js';
 import {loadLight, shine, VOL, OFF} from './gi.js';
 import {sfx, TRACKS} from './sfx.js';
 import {say, who} from './say.js';
+import {LITE, rest, shrink} from './lite.js';
 
 const $ = i => document.getElementById(i), PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), R = (a, b) => a + Math.random() * (b - a);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -54,7 +55,7 @@ class Run {
 }
 const orangeIn = (until) => { const r = G.or = new Run(st.trains.or, {in: 4, until, open() { if (G.aboard) return;
   sfx.say('往迴龍列車，請先下車，再上車');
-  for (const d of DOORS) for (let k = 0; k < (d > DOORS[0] && d < DOORS[4] ? 2 : 1); k++) crowd.add({s: d + R(-.3, .3), x: 5.8, mode: 'path', v: 1.3, wait: .2 + k * .7, prop: k && d === DOORS[2] ? 'backpack' : null, pts: [[d, 4.2], [d - 1.5, 1.9], [SEG.orange.s0 + 1, R(-1.5, 1)], [SEG.pass.s0 - 2, 0]]});
+  for (const d of DOORS) for (let k = 0; k < (d > DOORS[0] && d < DOORS[4] ? 2 : 1); k++) crowd.put({s: d + R(-.3, .3), x: 5.8, mode: 'path', v: 1.3, wait: .2 + k * .7, prop: k && d === DOORS[2] ? 'backpack' : null, pts: [[d, 4.2], [d - 1.5, 1.9], [SEG.orange.s0 + 1, R(-1.5, 1)], [SEG.pass.s0 - 2, 0]]});
   for (const n of crowd.live) if (n.tag === 'queue') { const d = DOORS.reduce((a, b) => Math.abs(b - n.s) < Math.abs(a - n.s) ? b : a); n.wait = 2.2 + (4 - n.x) * 1.4 + R(0, .5); n.mode = 'path'; n.v = 1.1; n.pts = [[d + Math.sign(n.s - d) * .2, 4.3], [d, 6.4]]; }
 }}); G.trains.push(r); st.ledOrange('往迴龍', '進站中'); sfx.chime(); };
 
@@ -363,7 +364,7 @@ const step = dt => {
   }
   if (mode === 'board' || mode === 'end') boarding(dt); else crowd.sway = 0;
   for (const r of G.trains) r.step(dt); G.trains = G.trains.filter(r => !r.done);
-  const run = mode === 'run'; crowd.update(dt, mode === 'pick' ? {s: -1.2, x: 9} : run ? pl : {s: pl.s - 2, x: 99}, v.cam, v.quality > 1 ? 9 : 5);
+  const run = mode === 'run'; crowd.update(dt, mode === 'pick' ? {s: -1.2, x: 9} : run ? pl : {s: pl.s - 2, x: 99}, v.cam, v.quality > 1 ? 9 : LITE ? 3 : 5);
   pose(dt); mist.step(dt); soundscape(dt); if (run) hud(dt);
 };
 // music and murmur follow the scene: muffled while choosing, choked when somebody holds you, faster near departure
@@ -379,15 +380,15 @@ const SEE = {entry: 'entry esc1 land1', esc1: 'entry esc1 land1', land1: 'entry 
 const cull = () => { const id = mode === 'run' || mode === 'pick' ? segAt(pl.s).id : 'orange'; if (id === G.seg) return; G.seg = id; const s = SEE[id].split(' '); st.zones.forEach(z => z.group.visible = s.includes(z.g.id)); crowd.see = new Set(s); };
 // The station never moves on its own, so only visible people and loose things get their positions worked out.
 const place = () => { for (const o of v.scene.children) if (o !== st.root && o.visible) o.updateMatrixWorld(); };
-const warmUp = () => {
+const warmUp = async () => {
   const off = [], seen = []; v.scene.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; off.push(o); } }); st.zones.forEach(z => z.group.visible = true); for (const o of [st.tunnel, ...foes.all.map(f => f.root)]) { seen.push([o, o.visible]); o.visible = true; o.updateMatrixWorld(true); }
   const T = st.trains; for (const k in T) T[k].set(0, 0); v.cam.position.set(0, 1.6, 6); v.cam.lookAt(0, 1, 0); v.sun.position.set(2, 11, 2);
-  crowd.warm(() => { place(); v.render(.016); });
+  await crowd.warm(async () => { place(); try { await Promise.race([v.r.compileAsync(v.scene, v.cam), new Promise(r => setTimeout(r, 20000))]); } catch (e) { } v.render(.016); });
   off.forEach(o => { o.frustumCulled = true; }); seen.forEach(([o, k]) => { o.visible = k; }); G.seg = null;
   // one real picture of every hall, both ways, and wait until the graphics card has finished it
   const was = mode, gl = v.r.getContext(), px = new Uint8Array(4); mode = 'run'; document.body.dataset.mode = 'run'; Object.assign(G, {orb: 0, camx: 0, cs: 1, csh: 0, goal: null, rev: null});
   reset(); populate(crowd, st, api); crowd.starHead = star.p.bones.Head; placeFoes(crowd, foes, 1); for (const k of ['bl', 'br', 'or', 'ol']) T[k].set(4, .5);
-  for (const g of Object.values(SEG)) for (const ly of [0, PI]) { pl.s = (g.s0 + g.s1) / 2; pl.x = 0; G.ly = ly; G.camy = undefined; crowd.update(.03, pl, v.cam, 5); frame(.016, true); crowd.update(.03, pl, v.cam, 5); frame(.016, true); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+  for (const g of Object.values(SEG)) for (const ly of [0, PI]) { pl.s = (g.s0 + g.s1) / 2; pl.x = 0; G.ly = ly; G.camy = undefined; crowd.update(.03, pl, v.cam, 5); frame(.016, true); crowd.update(.03, pl, v.cam, 5); frame(.016, true); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); await rest(); }
   pl.s = -1.2; for (const e of [1, .6, .2, 0]) { G.orb = e; G.camy = undefined; crowd.update(.03, pl, v.cam, 5); frame(.016, true); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
   mode = was; document.body.dataset.mode = was; G.ly = 0; G.camy = undefined; G.seg = null;
 };
@@ -399,7 +400,7 @@ const zoomText = () => { $('zoom').textContent = face ? '看全身' : who.male ?
 const wear = async i => {
   look = i; const L = LOOKS[i]; who.male = !!L.male; document.querySelectorAll('.look').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.i === i); b.hidden = !!LOOKS[b.dataset.i].male !== who.male; }); document.querySelectorAll('#sex button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.m === '1') === who.male)); $('b2').firstChild.nodeValue = say('妝容'); $('b2').setAttribute('aria-label', say('妝容')); $('lead').textContent = say('從 4 號出口走到中和新蘆線，100 秒後發車。比誰快，也比誰到的時候衣服和妝還在。'); zoomText();
   if (!stars[i]) { $('go').disabled = true; stars[i] = Star3.make(L).then(s => { s.p.root.traverse(o => o.layers.enable(1)); s.blob = blob(); s.p.root.add(s.blob); v.scene.add(s.p.root); s.p.root.visible = false; s.p.play(s.F + 'idle', 0); return s; }); }
-  const s = await stars[i]; if (look !== i) return; if (star && star !== s) star.p.root.visible = false; star = s; s.p.root.visible = true; s.reset(); $('go').disabled = false; $('kit').textContent = L.items.map(k => NAMES[k]).join('、');
+  const s = await stars[i]; if (look !== i) return; if (star && star !== s) star.p.root.visible = false; star = s; if (LITE) for (const j in stars) if (+j !== i) { stars[j].then(o => o.dispose()); delete stars[j]; } s.p.root.visible = true; s.reset(); $('go').disabled = false; $('kit').textContent = L.items.map(k => NAMES[k]).join('、');
 };
 const pickMode = () => { if (st) { G.aboard = false; st.ride(0); st.trains.or.set(90, 0); G.seg = null; } mode = 'pick'; sfx.hush(); G.turn = 0; crowd.first = false; showStar(); delete document.body.dataset.held; G.held = null; document.body.dataset.mode = 'pick'; crowd.clear(); G.trains = []; G.loose.forEach(l => v.scene.remove(l.g)); G.loose = []; Object.assign(pl, {s: -1.2, x: 0, yaw: PI, vs: 0, vx: 0, real: 0, side: 0}); G.orb = 1; G.wob = 0; star.reset(); };
 const pause = (p = !paused) => { if (mode !== 'run') return; paused = p; sfx.pause(p); $('pause').hidden = !p; if (p) { freeMouse(); $('resume').focus(); } else { last = performance.now(); $('c').focus(); grabMouse(); } };
@@ -442,12 +443,13 @@ const boot = async () => {
     let got = 0; const people = loadPack(q => { tick(0, (q - got) * 10); got = q; }); people.catch(() => { });
     const glyphs = '忠孝新生站板南線中和蘆往月台橋華光緊握扶手穩踏階尖峰時段請靠右行走頂埔進中迴龍分鐘飲料濕傘背包打噴嚏大吉宮平安福新生里贊助米酒進香團拍貼回來了出再喝黑糖珍珠鮮奶夏夜音樂祭牛仔褲節流汗也不花洲';
     await Promise.race([Promise.all([500, 700, 900].map(w => document.fonts.load(w + ' 40px "Noto Sans TC"', glyphs))), new Promise(r => setTimeout(r, 4500))]); tick('蓋車站');
-    v = new View($('c')); await new Promise(r => setTimeout(r)); st = buildStation(v.scene); await loadLight(); CK = VOL.car.k.value; tick('請乘客進站'); await new Promise(r => setTimeout(r));
+    v = new View($('c')); await new Promise(r => setTimeout(r)); st = buildStation(v.scene); shrink(v.scene); await loadLight(); CK = VOL.car.k.value; tick('請乘客進站'); await new Promise(r => setTimeout(r));
     v.choose(QL);  v.hemi.layers.enable(1); v.sun.layers.enable(1); v.size(); st.ledBlue('往頂埔', '進站中'); st.ledOrange('往迴龍', '2 分鐘'); const T = st.trains; T.bl.set(0, 0); T.br.set(0, 0); T.or.set(0, 0); T.ol.set(0, 0); v.capture(T.or.t); G.seg = null; tick();
+    $('c').addEventListener('webglcontextlost', () => { if (!LITE) return; try { sessionStorage.setItem('mrtsmall', '1'); } catch (_) { } location.reload(); });
     wire(); buildLine(); mist.make(); $('loadt').textContent = '請乘客進站'; await people; const a = loadAnims().then(() => tick()); [crowd] = await Promise.all([Crowd.make(v.scene, () => tick()), a]); foes = await makeFoes(v.scene); crowd.foes = foes.all; crowd.X = X; crowd.bend = bend; crowd.carAt = (s, x) => { const id = segAt(s).id, T = st.trains, t = id === 'orange' && x > 4.95 ? T.or : id === 'blue' && x < -5 ? T.bl : id === 'blue' && x > 5 ? T.br : null; return t && Math.abs(t.z) < 1 ? t.t.gi : null; }; $('loadt').textContent = '化妝中'; await wear(0); const gh = crowd.all.find(n => n.p.meshes.length > 2); gh.fade(.5); v.build(); gh.fade(1); tick();
-    v.scene.updateMatrixWorld(true); v.scene.matrixWorldAutoUpdate = false; $('loadt').textContent = '暖機中'; await new Promise(r => setTimeout(r, 30)); v.zone(-1.2); warmUp();
+    v.scene.updateMatrixWorld(true); v.scene.matrixWorldAutoUpdate = false; $('loadt').textContent = '暖機中'; await new Promise(r => setTimeout(r, 30)); v.zone(-1.2); await warmUp();
     pickMode(); G.fk = 0; step(.02); frame(.02, true); last = performance.now(); requestAnimationFrame(loop); document.body.classList.add('ready');
-    wear.rest = setTimeout(async () => { for (const i of [1, 2, 3, 4, 5]) { while (mode !== 'pick') await new Promise(r => setTimeout(r, 900)); if (!stars[i]) { stars[i] = Star3.make(LOOKS[i]).then(s => { s.p.root.traverse(o => o.layers.enable(1)); s.blob = blob(); s.p.root.add(s.blob); v.scene.add(s.p.root); s.p.root.visible = false; s.p.play(s.F + 'idle', 0); return s; }); await stars[i]; } } }, 1500);
+    if (!LITE) wear.rest = setTimeout(async () => { for (const i of [1, 2, 3, 4, 5]) { while (mode !== 'pick') await new Promise(r => setTimeout(r, 900)); if (!stars[i]) { stars[i] = Star3.make(LOOKS[i]).then(s => { s.p.root.traverse(o => o.layers.enable(1)); s.blob = blob(); s.p.root.add(s.blob); v.scene.add(s.p.root); s.p.root.visible = false; s.p.play(s.F + 'idle', 0); return s; }); await stars[i]; } } }, 1500);
   } catch (e) { console.error(e); $('loadt').textContent = '載入失敗，請重新整理。' + (e.message || ''); }
 };
 window.__game = {quality, VOL, G, pl, step, frame, start, wear, pickMode, turnCam, lose, CAM: camera, get v() { return v; }, get st() { return st; }, get crowd() { return crowd; }, get star() { return star; }, get foes() { return foes; }, sfx, talk, look3, nextView, X, get mode() { return mode; }, outfit, keys, SEG, set lid(k) { LID = k; }, LAX, at, set face(f) { face = f; }, board, THREE};

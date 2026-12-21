@@ -8,6 +8,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {SEG, at} from './path.js';
 import {VOL, REFL, volAt} from './gi.js';
+import {LITE} from './lite.js';
 
 const GRADE = {uniforms: {tDiffuse: {value: null}, t: {value: 0}}, vertexShader: 'varying vec2 u; void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `uniform sampler2D tDiffuse; uniform float t; varying vec2 u;
 void main(){ vec3 c = texture2D(tDiffuse, u).rgb; float l = dot(c, vec3(.3,.59,.11)); c = mix(vec3(l), c, 1.07); c = mix(c, c*c*(3.-2.*c), .16); vec2 q = u - .5; c *= 1. - dot(q,q) * .34; c += (fract(sin(dot(gl_FragCoord.xy + t, vec2(12.9898,78.233))) * 43758.5453) - .5) * .011; gl_FragColor = vec4(c, 1.); }`};
@@ -23,10 +24,10 @@ export class View {
     this.scene.fog = new THREE.Fog('#c9d0d2', 40, 120);
     this.cam = new THREE.PerspectiveCamera(55, 1, .08, 160);
     this.hemi = new THREE.HemisphereLight('#fffaf0', '#a89f92', .9); this.scene.add(this.hemi);
-    const d = this.sun = new THREE.DirectionalLight('#fff3df', 1.5); d.castShadow = true; d.shadow.mapSize.setScalar(weak ? 1024 : 2048);
+    const d = this.sun = new THREE.DirectionalLight('#fff3df', 1.5); d.castShadow = true; d.shadow.mapSize.setScalar(LITE > 1 ? 512 : weak ? 1024 : 2048);
     Object.assign(d.shadow.camera, {left: -8, right: 8, top: 8, bottom: -8, near: .5, far: 24}); d.shadow.bias = -.0004; d.shadow.normalBias = .02; d.shadow.radius = 5;
     this.scene.add(d, d.target);
-    this.auto = weak ? 1 : 2; this.quality = this.auto; this.lock = false; this.slow = 0; this.ft = 16; this.floor = {y: 0, k: 0}; this.fine = 1; this.try = null;
+    this.auto = LITE > 1 ? 0 : weak || LITE ? 1 : 2; this.quality = this.auto; this.lock = false; this.slow = 0; this.ft = 16; this.floor = {y: 0, k: 0}; this.fine = 1; this.try = null;
     this.mc = new THREE.PerspectiveCamera(); this.mc.layers.enable(1); this.mrt = new THREE.WebGLRenderTarget(4, 4, {type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter});
     addEventListener('resize', () => this.size());
   }
@@ -53,7 +54,7 @@ export class View {
   }
   // Capture what each hall really looks like and use it for reflections.
   capture(train) {
-    const pm = new THREE.PMREMGenerator(this.r), rt = new THREE.WebGLCubeRenderTarget(256, {type: THREE.HalfFloatType}), cc = new THREE.CubeCamera(.1, 90, rt), p = new THREE.Vector3();
+    const pm = new THREE.PMREMGenerator(this.r), rt = new THREE.WebGLCubeRenderTarget([256, 128, 64][LITE], {type: THREE.HalfFloatType}), cc = new THREE.CubeCamera(.1, 90, rt), p = new THREE.Vector3();
     this.scene.add(cc); const tm = this.r.toneMapping; this.r.toneMapping = THREE.NoToneMapping;
     for (const [id, seg, t, box] of [['entry', 'entry', 1], ['esc1', 'esc1', 11], ['land1', 'land1', 5, 1], ['hall', 'hall', 8, 1], ['conc', 'conc', 6, 1], ['blue', 'blue', 13], ['stair', 'stair', 5], ['land2', 'land2', 4.5, 1], ['pass', 'pass', 3.5, 1], ['orange', 'orange', 11, 1], ['car', null, 0]]) {
       if (seg) { const o = at(SEG[seg].s0 + t, 0); p.set(o.x, o.y + 1.5, o.z); } else { p.set(.0, 1.5, -8); train.localToWorld(p); }
