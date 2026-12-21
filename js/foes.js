@@ -99,9 +99,9 @@ const aunt = async scene => {
   n.beat = 0; n.idle = 'aunt'; n.walk = ['fwalk', 1.05];
   n.brain = (dt, pl, X) => {
     const ds = n.s - pl.s; if (ds < -16) { n.gone(); return [0, 0]; }
-    if (!n.seen) { n.face = PI; if (ds > 7.5) return [0, 0]; n.seen = true; n.t = 1.2; X.meet('aunt', '阿姨：紅圈亮＝在揮手，等圈消失再從旁邊過'); n.speak('小姐～借問一下！', 2); X.say('小姐，借問一下', 1.25); }
+    if (!n.seen) { n.face = PI; if (ds > 7.5) return [0, 0]; n.seen = true; n.t = 1.2; X.meet('aunt', '阿姨：紅圈亮＝在揮手，等圈消失再從旁邊過'); n.speak('小姐～借問一下！', 2); X.say('小姐～借問一下！', 'a'); }
     // she strolls ahead of you and keeps strict time: .7 s warning, 1.3 s windmill, 1.3 s pause
-    n.t += dt; const g = segAt(n.s), T = n.t % 3.3, warn = T < .7 ? T / .7 : 0, on = T > .7 && T < 2 ? 1 : 0; if (on && !n.on) { n.speak(['我跟妳講齁！', '哎唷～這邊啦！', '那個手扶梯齁～', '蛤？在哪一邊？'][n.beat++ % 4], 1.7); if (Math.abs(ds) < 8) X.sfx.whoosh(); } n.on = on;
+    n.t += dt; const g = segAt(n.s), T = n.t % 3.3, warn = T < .7 ? T / .7 : 0, on = T > .7 && T < 2 ? 1 : 0; if (on && !n.on) { const l = ['我跟妳講齁！', '哎唷～這邊啦！', '那個手扶梯齁～', '蛤？在哪一邊？'][n.beat++ % 4]; n.speak(l, 1.7); if (Math.abs(ds) < 8) { X.sfx.whoosh(); X.say(l, 'a'); } } n.on = on;
     n.lift += (on - n.lift) * Math.min(1, dt * 9); n.mark(on ? 1 : warn ? .35 + warn * .65 : 0, on ? 1 : warn * .3);
     if (on && T > .85 && Math.hypot(ds, n.x - pl.x) < 1.14 && X.can()) X.smack(n, 'aunt');
     const W = g.W - .6, tx = Math.sin((n.t - 1.2) * 2 * PI / 6.6) * Math.min(W, 1.5) * .8, end = n.s > n.stay; n.face = end || T > 2.3 && ds > .6 ? PI - (n.x - pl.x) * .3 : null;
@@ -134,8 +134,8 @@ const uncle = async scene => {
   n.idle = 'drunkidle'; n.walk = ['drunkwalk', .82];
   n.brain = (dt, pl, X) => {
     n.t += dt; n.pt += dt; const ds = n.s - pl.s, W = segAt(n.s).W - .5; if (ds < -14) { n.gone(); return [0, 0]; } if (n.calm > 0) n.calm -= dt;
-    if (!n.seen && ds < 9) { n.seen = true; X.meet('uncle', '阿伯走 S 形，紅色地線亮了就往旁邊閃'); n.speak('嗝…小姐，乾一杯啦', 2.6); X.say('小姐，乾一杯啦', .6); }
-    if (n.ph === 'idle') { n.lane.visible = false; if (ds < 3.6 && ds > 1.2 && n.pt > 1.2) { n.go('tell'); n.aimx = clamp(pl.x + pl.vx * .25, -W, W); n.froms = n.s; n.fromx = n.x; n.speak('來～喔～', 1); X.sfx.whoosh(); } else return [ds > 8 || n.s < n.stay ? 0 : -.8, Math.cos(n.t * 2 * PI / 4) * 1.5 + (clamp(pl.x, -W, W) * .6 - n.x) * .5]; }
+    if (!n.seen && ds < 9) { n.seen = true; X.meet('uncle', '阿伯走 S 形，紅色地線亮了就往旁邊閃'); n.speak('嗝…小姐，乾一杯啦', 2.6); X.say('嗝…小姐，乾一杯啦', 'u'); }
+    if (n.ph === 'idle') { n.lane.visible = false; if (ds < 3.6 && ds > 1.2 && n.pt > 1.2) { n.go('tell'); n.aimx = clamp(pl.x + pl.vx * .25, -W, W); n.froms = n.s; n.fromx = n.x; n.speak('來～喔～', 1); X.say('來～喔～', 'u'); X.sfx.whoosh(); } else return [ds > 8 || n.s < n.stay ? 0 : -.8, Math.cos(n.t * 2 * PI / 4) * 1.5 + (clamp(pl.x, -W, W) * .6 - n.x) * .5]; }
     if (n.ph === 'tell') { // the floor shows exactly where he will fall
       const o = {...at(n.s, n.x)}, q = at(n.s - 2.6, n.aimx); n.lane.visible = true; n.lane.position.set(o.x, o.y + .025, o.z); n.lane.rotation.y = Math.atan2(-(q.x - o.x), -(q.z - o.z)); n.lane.scale.z = Math.hypot(q.x - o.x, q.z - o.z); n.lane.material.opacity = .2 + .3 * Math.abs(Math.sin(n.pt * 14)); if (n.pt > .75) { n.go('dash'); n.dx = n.aimx - n.x; } return [0, 0]; }
     if (n.ph === 'dash') { if (Math.hypot(ds, n.x - pl.x) < .56 && X.can()) { X.smack(n, 'uncle'); n.go('rest'); } if (n.pt > .72) n.go('rest'); return [-3.6, n.dx / .72]; }
@@ -165,14 +165,14 @@ const brother = async scene => {
   n.tint = '#f29ab8'; n.prop('backpack'); if (n.label) n.label.visible = false; n.kind = null;
   garment(p, /^(Spine|Spine1|Spine2|[LR]_Clavicle|[LR]_UpperArm)$/, .013, 1.1, 1.62, new THREE.MeshStandardMaterial({map: tex(canvas(1024, 512, (c, w, h) => { for (const m of [-.115, .115]) { const x = (m + .3) / 1.2 * w; c.fillStyle = '#e887a9'; c.fillRect(x - 21, 0, 42, h); c.fillStyle = '#c9638a'; c.fillRect(x - 21, 0, 4, h); c.fillRect(x + 17, 0, 4, h); } })), roughness: .8, side: 2, alphaTest: .5}));
   n.askN = 0; n.idle = 'midle'; n.walk = ['mfast', 1.5]; n.runner = ['run', 2.77];
-  const ask = X => { const i = n.askN; n.askN = i + 1 < ASK.length ? i + 1 : LOOP; const l = ASK[i]; if (l[0] === '@') { n.speak(null); X.reply(l.slice(1)); n.q = 1.5; return; } n.q = 1.2 + l.length * .17; n.speak(l, n.q); X.say(l, .92, 3); }, to = s => clamp(s, -3.4, 3.4);
+  const ask = X => { const i = n.askN; n.askN = i + 1 < ASK.length ? i + 1 : LOOP; const l = ASK[i]; if (l[0] === '@') { n.speak(null); n.q = Math.max(1.5, X.reply(l.slice(1)) + .3); return; } n.q = 1.2 + l.length * .17; n.q = Math.max(n.q, X.say(l, 'b', 3) + .35); n.speak(l, n.q); }, to = s => clamp(s, -3.4, 3.4);
   n.brain = (dt, pl, X) => {
     n.t += dt; n.pt += dt; n.q = (n.q || 0) - dt; const P = n.ph; if (P === 'train') { n.point += (1 - n.point) * Math.min(1, dt * 3); return [0, 0]; }
     const ds = n.s - pl.s, dx = pl.x - n.x; n.face = P === 'idle' ? PI : Math.atan2(dx, -ds); const want = P === 'rush' || P === 'block' || P === 'chase' || P === 'held' ? 1 : 0; n.point += (want - n.point) * Math.min(1, dt * 8);
     if (P === 'idle') { if (ds < 7.5) { n.go('rush'); if (!n.seen) { n.seen = true; X.meet('brother', '他會跟著妳左右擋。先晃一邊，再切另一邊'); } if (n.q < 0 || !n.askN) ask(X); } return [0, 0]; }
     if (P === 'rush') { const gs = pl.s + 1.9 - n.s; if (Math.hypot(gs, dx) < .55 || n.pt > 2.5) n.go('block'); return [to(gs * 4), to(dx * 3)]; }
     if (P === 'block') { if (ds > 9) { n.go('idle'); return [0, 0]; } if (n.q < 0) ask(X); if (ds < -.35) { n.go('chase'); } if (Math.hypot(ds, dx) < .74 && X.can()) X.grab(n); return [clamp((pl.s + 1.25 - n.s) * 2, -1, 1.45), clamp(dx * 3.2, -1.4, 1.4)]; }
-    if (P === 'chase') { if (n.q < 0) ask(X); if (Math.hypot(ds, dx) < .7 && X.can()) X.grab(n); if (n.pt > 6 || ds < -8 || segAt(pl.s).drop && ds < -1) { n.speak('好像…不是', 1.8); n.go('done'); } return [to((pl.s - n.s) * 3) * .78, to(dx * 2) * .6]; }
+    if (P === 'chase') { if (n.q < 0) ask(X); if (Math.hypot(ds, dx) < .7 && X.can()) X.grab(n); if (n.pt > 6 || ds < -8 || segAt(pl.s).drop && ds < -1) { n.speak('好像…不是', 1.8); X.say('好像…不是', 'b', 3); n.go('done'); } return [to((pl.s - n.s) * 3) * .78, to(dx * 2) * .6]; }
     if (P === 'held') { if (n.q < 0) ask(X); return [clamp(pl.s + .64 - n.s, -.5, .5) * 5, clamp(dx, -.5, .5) * 5]; }
     if (P === 'stun') { if (n.pt > 2.4) { n.go(n.once ? 'done' : 'chase'); n.once = true; n.q = Math.min(n.q, .4); } return [0, 0]; }
     if (ds < -12) n.gone(); return [0, 0];
@@ -196,9 +196,9 @@ const kid = async (scene, name, lag, cap, bag) => {
   const LINE = lag ? ['等我啦！', '抓到你了！', '不要跑！'] : ['來抓我啊！', '哈哈哈，抓不到！', '借過借過～']; n.beat = 0;
   n.brain = (dt, pl, X) => {
     const [a, b] = n.zone, ds = n.s - pl.s; n.t += dt; n.pt += dt; n.q = (n.q ?? 1.5 + lag * 2) - dt; if (ds < -16) { n.gone(); return [0, 0]; }
-    if (!n.seen && ds < 7) { n.seen = true; if (!lag) { X.meet('kids', '小朋友在玩鬼抓人，會一直從妳前面穿過去。等他們跑過再走'); X.say('弟弟！妹妹！不要用跑的！', 1.15); } }
+    if (!n.seen && ds < 7) { n.seen = true; if (!lag) { X.meet('kids', '小朋友在玩鬼抓人，會一直從妳前面穿過去。等他們跑過再走'); X.say('弟弟！妹妹！不要用跑的！', 'a', 1); } }
     if (n.ph === 'oops') { n.hideMark(); if (n.pt > 1.1) n.go('idle'); return [0, 0]; }
-    if (n.q < 0 && Math.abs(ds) < 8) { n.q = R(3.4, 5); const l = LINE[n.beat++ % 3]; n.speak(l, 1.5); X.kid(l, lag ? 1.55 : 1.75, (n.x - pl.x) * .4); }
+    if (n.q < 0 && Math.abs(ds) < 8) { n.q = R(3.4, 5); const l = LINE[n.beat++ % 3]; n.speak(l, 1.5); X.kid(l, lag ? .95 : 1.08, (n.x - pl.x) * .4); }
     const want = clamp(pl.s + 2.3, a, b); n.cs += (want - n.cs) * Math.min(1, dt * 1.1); const th = n.t * 1.32 - lag * .62, ts = n.cs + Math.sin(th * 2) * 1.5, tx = Math.sin(th) * n.wide; let vs = (ts - n.s) * 4, vx = (tx - n.x) * 4;
     for (const m of X.live()) { if (m === n || m.boss) continue; const e = n.s - m.s, d = n.x - m.x, r = Math.hypot(e, d); if (r < .55 && r > .01) { const w = (.55 - r) * 9; vs += e / r * w; vx += d / r * w; } }
     const v = Math.hypot(vs, vx), lim = Math.min(1, 3.3 / Math.max(.01, v)); n.mark(Math.abs(ds) < 5 ? .34 : 0, 0);

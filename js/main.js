@@ -74,7 +74,7 @@ const api = {tip: hint,get lanes() { return G.lanes; }, get stuck() { return G.l
 const grabMouse = () => { if (touch.on || mode !== 'run' || document.pointerLockElement) return; try { $('c').requestPointerLock()?.catch?.(() => { }); } catch (e) { } };
 const freeMouse = () => { if (document.pointerLockElement) { freeMouse.own = true; document.exitPointerLock(); } };
 const start = () => {
-  sfx.start(); sfx.music(sfx.track); crowd.skip = star.look.id; reset(); mode = 'run'; pl.s = -1.2; pl.x = 0; face = false; document.body.dataset.mode = 'run'; populate(crowd, st, api); crowd.starHead = star.p.bones.Head; placeFoes(crowd, foes, star.look.mul); showStar();
+  sfx.start(); sfx.hush(); sfx.music(sfx.track); crowd.skip = star.look.id; reset(); mode = 'run'; pl.s = -1.2; pl.x = 0; face = false; document.body.dataset.mode = 'run'; populate(crowd, st, api); crowd.starHead = star.p.bones.Head; placeFoes(crowd, foes, star.look.mul); showStar();
   crowd.on(SEG.conc.s0 + 11, () => { G.trains.push(G.bl = new Run(st.trains.bl, {in: 3.6, hold: true, dwell: 26})); sfx.say('往頂埔列車即將進站'); });
   crowd.on(SEG.pass.s0 + 1, () => { G.trains.push(Object.assign(new Run(st.trains.ol, {sound: false}), {ph: 'out', t: 0})); sfx.train(); });
   hint(touch.on ? '左邊拖曳往任何方向走，推到底是跑。右邊畫面拖曳轉視角' : 'W 往看的方向走，S 轉身往回，拖曳滑鼠或 Q E 轉視角，Shift 跑'); sfx.say('歡迎搭乘台北捷運'); if (!window.__bot) grabMouse();
@@ -99,7 +99,7 @@ const SAY = {
 };
 const talk = (n, k, o = {}) => { // a line above the head, spoken from that side, never the same one twice running
   const L = SAY[k]; let i = Math.random() * L.length | 0; if (i === talk['_' + k]) i = (i + 1) % L.length; talk['_' + k] = i; const line = say(L[i]), id = n.p.root.id;
-  G.talk = {n, say: line, t: 1.1 + line.length * .13, wait: o.after ? .45 : 0}; sfx.person(line, {level: k === 'mood' ? 0 : 2, male: !n.f, pitch: .84 + id % 7 * .055, rate: k === 'mood' ? 1.05 : 1.22, pan: clamp(((n.x - pl.x) * Math.cos(G.ly) - (n.s - pl.s) * Math.sin(G.ly)) * .4, -.8, .8), vol: k === 'mood' ? .55 : 1, ...o});
+  G.talk = {n, say: line, t: 1.1 + line.length * .13, wait: o.after ? .45 : 0}; sfx.person(line, {level: k === 'mood' ? 0 : 2, role: n.f ? 'w' : 'm', rate: .88 + id % 7 * .04, pan: clamp(((n.x - pl.x) * Math.cos(G.ly) - (n.s - pl.s) * Math.sin(G.ly)) * .4, -.8, .8), vol: k === 'mood' ? .55 : 1, ...o});
 };
 const PUSH = .3;                                // chance that pushing costs you something
 const bump = n => {
@@ -117,16 +117,17 @@ const bump = n => {
 
 // ---------------------------------------------------------------- the people who come for you
 const bubble = (t, d = 700) => { $('say').textContent = t; $('say').className = 'on'; clearTimeout(bubble.t); bubble.t = setTimeout(() => $('say').className = '', d); };
-const reply = t => { const l = say(t); G.talk = {n: {live: true, root: star.p.root, p: star.p}, say: l, t: 1.4, wait: 0}; sfx.person(l, {level: 3, male: who.male, pitch: who.male ? .98 : 1.3, rate: 1.1}); };
-const X = {sfx, reply, live: () => crowd.live, kid: (t, p, pan) => sfx.person(say(t), {level: 1, pitch: p, rate: 1.25, pan: clamp(pan, -.8, .8)}), say: (t, p, l) => sfx.call(say(t), p, l), can: () => mode === 'run' && G.cool <= 0 && !G.held, meet(id, tip) { G.met[id] ||= 'ok'; hint(tip); G.quiet = G.t + 3.6; },
+const mine = (l, level, cut) => sfx.person(l, {role: who.male ? 'pm' : 'pf', level, cut});
+const reply = t => { const l = say(t); G.talk = {n: {live: true, root: star.p.root, p: star.p}, say: l, t: 1.4, wait: 0}; return mine(l, 3); };
+const X = {sfx, reply, live: () => crowd.live, kid: (t, p, pan) => sfx.person(say(t), {role: 'k', level: 1, rate: p, pan: clamp(pan, -.8, .8)}), say: (t, role, level = 2) => sfx.person(role === 'a' && level === 1 ? t : say(t), {role, level}), can: () => mode === 'run' && G.cool <= 0 && !G.held, meet(id, tip) { G.met[id] ||= 'ok'; hint(tip); G.quiet = G.t + 3.6; },
   smack(n, id) {
     G.cool = 1.4; G.hits++; G.stop = .35; G.met[id] = 'hit'; G.wob = (n.x > pl.x ? 1 : -1) * .3; G.shake = calm ? 0 : .7; pl.vx = Math.sign(pl.x - n.x || 1) * 3; sfx.bump();
-    if (id === 'aunt') { n.speak('哎唷！小姐妳走路要看啦', 2.2); hurt(6, 3); if (!lose('購物袋掃到，', .9)) toast('被阿姨的購物袋掃到'); }
+    if (id === 'aunt') { n.speak('哎唷！小姐妳走路要看啦', 2.2); X.say('哎唷！小姐妳走路要看啦', 'a'); hurt(6, 3); if (!lose('購物袋掃到，', .9)) toast('被阿姨的購物袋掃到'); }
     else if (id === 'kids') {
-      const l = Math.random() < .5 ? '阿姨對不起！' : '哎唷！阿姨妳擋到我了'; n.speak(l, 1.8); sfx.person(say(l), {level: 2, pitch: 1.7, rate: 1.2}); hurt(4, 0);
+      const l = Math.random() < .5 ? '阿姨對不起！' : '哎唷！阿姨妳擋到我了'; n.speak(l, 1.8); X.say(l, 'k'); hurt(4, 0);
       if (G.pick) { const o = G.pick.l; G.pick = null; o.vs = R(1, 2); o.vx = R(-1, 1); toast(NAMES[o.key] + '被小朋友踢走了'); } else if (!lose('小朋友撞上來，', .6)) toast('被小朋友撞到');
     }
-    else { n.speak('歹勢歹勢…嗝', 2.2); sfx.splash(); star.stain('#cbbd84', 9); hurt(12, 4); toast('米酒灑到衣服上了'); }
+    else { n.speak('歹勢歹勢…嗝', 2.2); X.say('歹勢歹勢…嗝', 'u'); sfx.splash(); star.stain('#cbbd84', 9); hurt(12, 4); toast('米酒灑到衣服上了'); }
   },
   grab(n) { $('say').className = ''; G.held = n; G.talk = null; n.go('held'); G.q = {i: 0, miss: 0, t: 0, z: R(.3, .7), w: .27, wait: .5}; document.body.dataset.held = 1; sfx.cloth(); G.wob = .2; qui(); }
 };
@@ -135,26 +136,28 @@ const EXIT = [['微笑', '不好意思～'], ['轉身', '你認錯人了'], ['�
 const qui = () => { const q = G.q; $('qsteps').innerHTML = EXIT.map(([n], i) => `<li class="${i < q.i ? 'ok' : i === q.i ? 'now' : ''}">${n}</li>`).join(''); $('qz').style.left = (q.z - q.w / 2) * 100 + '%'; $('qz').style.width = q.w * 100 + '%'; };
 const letGo = grace => {
   const n = G.held, q = G.q; G.held = null; delete document.body.dataset.held; n.go('stun'); G.cool = 1.6; pl.vs = 2; pl.dir = 0; G.spin = calm ? 0 : 1; G.stop = 0;
-  if (grace) { if (G.met.brother !== 'torn') G.met.brother = 'grace'; n.speak('…喔，好。', 2); toast('優雅脫身', false); sfx.pick(); }
-  else { G.met.brother = 'torn'; n.speak('蛤？不是喔…', 2); if (q.miss < 5 || !lose('硬扯開，', 1)) toast('掙脫了，衣服被扯皺'); }
+  if (grace) { if (G.met.brother !== 'torn') G.met.brother = 'grace'; n.speak('…喔，好。', 2); X.say('…喔，好。', 'b', 3); toast('優雅脫身', false); sfx.pick(); }
+  else { G.met.brother = 'torn'; n.speak('蛤？不是喔…', 2); X.say('蛤？不是喔…', 'b', 3); if (q.miss < 5 || !lose('硬扯開，', 1)) toast('掙脫了，衣服被扯皺'); }
 };
 const held = (I, dt) => {
   const q = G.q; q.t += dt; q.wait -= dt; G.t0 = 0; pl.vs = pl.vx = pl.real = 0; pl.side += -pl.side * Math.min(1, dt * 9); G.heat = clamp(G.heat - 6 * dt, 0, 100); G.cool -= dt;
   q.m = .5 - .5 * Math.cos(q.t * 2 * PI / (1.9 - q.i * .22)); $('qm').style.left = q.m * 100 + '%'; const press = I.side && !G.was; G.was = I.side; if (!press || q.wait > 0) return; q.wait = .28;
-  if (Math.abs(q.m - q.z) < q.w / 2 + .02) { bubble(EXIT[q.i][1], 900); sfx.good(q.i); q.i++; q.w -= .035; q.z = q.z > .5 ? R(.2, .42) : R(.58, .8); if (q.i > 2) return letGo(!q.miss); }
+  if (Math.abs(q.m - q.z) < q.w / 2 + .02) { bubble(EXIT[q.i][1], 900); mine(EXIT[q.i][1], 3, true); sfx.good(q.i); q.i++; q.w -= .035; q.z = q.z > .5 ? R(.2, .42) : R(.58, .8); if (q.i > 2) return letGo(!q.miss); }
   else { q.miss++; hurt(4, 1); sfx.cloth(); G.wob = (q.miss % 2 ? 1 : -1) * .22; $('qte').classList.remove('no'); void $('qte').offsetWidth; $('qte').classList.add('no'); if (q.miss > 4) return letGo(false); }
   qui();
 };
-const tagAt = (e, x, y) => { const w = e.offsetWidth / 2 + 8; e.style.transform = `translate(${clamp(x, w, innerWidth - w)}px,${clamp(y, 110, innerHeight * .84)}px) translate(-50%,-100%)`; };
+// on an upright phone the thumbs own the bottom: tags and voices from behind stay above them
+const low = (up, k) => touch.on && innerHeight > innerWidth ? innerHeight - up : innerHeight * k;
+const tagAt = (e, x, y) => { const w = e.offsetWidth / 2 + 8; e.style.transform = `translate(${clamp(x, w, innerWidth - w)}px,${clamp(y, 110, low(186, .84))}px) translate(-50%,-100%)`; };
 const pickTag = () => { // what lies on the floor, where it is, and the key to pick it up
   const e = $('pk'), l = mode === 'run' && !G.held && !G.pick && (G.near || G.loose.find(l => l.t > .5)); e.hidden = !l; if (!l) return;
   const near = l === G.near, ds = l.s - pl.s, dx = l.x - pl.x, far = Math.hypot(ds, dx).toFixed(0), a = wrap(Math.atan2(dx, ds) - G.ly); wp.copy(l.g.position); wp.y += .42; wp.project(v.cam);
   const out = wp.z > 1 || Math.abs(wp.x) > .96 || Math.abs(wp.y) > .98, side = out && Math.abs(a) < 2.1, t = near ? (touch.on ? '撿起' : 'F 撿起') + NAMES[l.key] : NAMES[l.key] + (!out ? (far > 3 ? `　${far} 公尺` : '') : side ? `　${a > 0 ? '右' : '左'}邊 ${far} 公尺` : `　後面 ${far} 公尺${touch.on ? '' : '，按 S 轉身'}`);
   if (e.textContent !== t) e.textContent = t; e.classList.toggle('near', near);
-  if (!out) tagAt(e, (wp.x + 1) / 2 * innerWidth, (1 - wp.y) / 2 * innerHeight); else tagAt(e, side ? (a > 0 ? innerWidth : 0) : innerWidth / 2, innerHeight * (side ? .6 : .84));
+  if (!out) tagAt(e, (wp.x + 1) / 2 * innerWidth, (1 - wp.y) / 2 * innerHeight); else tagAt(e, side ? (a > 0 ? innerWidth : 0) : innerWidth / 2, side ? innerHeight * .6 : low(186, .84));
 };
 const bubs = dt => { // speech bubbles follow heads; someone behind you is shown at the bottom edge
-  pickTag(); if (G.talk) { if (G.talk.wait > 0) G.talk.wait -= dt; else if ((G.talk.t -= dt) <= 0) G.talk = null; } const T = G.talk && !(G.talk.wait > 0) ? G.talk : null, c = v.cam; [...foes.all, T ? {live: T.n.live && T.n.root.visible, say: T.say, p: T.n.p} : {}].forEach((f, i) => { const e = $('u' + i), on = f.live && f.say && mode !== 'pick'; e.classList.toggle('on', !!on); if (!on) return; f.p.bones.Head.getWorldPosition(wp); wp.y += .27; wp.project(c); const back = wp.z > 1; if (back && i > 2) { e.classList.remove('on'); return; } const t = back ? '後面：' + f.say : f.say; if (e.textContent !== t) e.textContent = t; const w = e.offsetWidth / 2 + 8, x = back ? innerWidth / 2 : clamp((wp.x + 1) / 2 * innerWidth, w, innerWidth - w), y = back ? innerHeight * .8 : clamp((1 - wp.y) / 2 * innerHeight, mode === 'run' ? 110 : 52, innerHeight * .8); if (back && f.ph === 'done') { e.classList.remove('on'); return; } e.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; });
+  pickTag(); if (G.talk) { if (G.talk.wait > 0) G.talk.wait -= dt; else if ((G.talk.t -= dt) <= 0) G.talk = null; } const T = G.talk && !(G.talk.wait > 0) ? G.talk : null, c = v.cam; [...foes.all, T ? {live: T.n.live && T.n.root.visible, say: T.say, p: T.n.p} : {}].forEach((f, i) => { const e = $('u' + i), on = f.live && f.say && mode !== 'pick'; e.classList.toggle('on', !!on); if (!on) return; f.p.bones.Head.getWorldPosition(wp); wp.y += .27; wp.project(c); const back = wp.z > 1; if (back && i > 2) { e.classList.remove('on'); return; } const t = back ? '後面：' + f.say : f.say; if (e.textContent !== t) e.textContent = t; const w = e.offsetWidth / 2 + 8, x = back ? innerWidth / 2 : clamp((wp.x + 1) / 2 * innerWidth, w, innerWidth - w), y = back ? low(316, .8) : clamp((1 - wp.y) / 2 * innerHeight, mode === 'run' ? 110 : 52, innerHeight * .8); if (back && f.ph === 'done') { e.classList.remove('on'); return; } e.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; });
 };
 
 // ---------------------------------------------------------------- particles (sneeze mist, sweat)
@@ -177,7 +180,7 @@ const turnCam = d => { G.ly += d; if (G.rev) G.rev.b += d; else G.goal = null; G
 // 借過 really pushes. It works every time, and three times in ten something of yours comes off.
 const excuse = () => {
   if (mode !== 'run' || G.exc > 0 || G.pick) return; G.exc = .8; const L = crowd.excuse(pl); bubble('借過！'); if (!L.length) return;
-  sfx.cloth(); sfx.whoosh(); G.wob = L[0].sd * -.12; sfx.person('借過！', {level: 2, male: who.male, pitch: who.male ? .95 : 1.35, rate: 1.3}); talk(L[0], 'push', {after: true}); hint('推人很快，但有三成機率自己掉東西', 'push');
+  sfx.cloth(); sfx.whoosh(); G.wob = L[0].sd * -.12; mine('借過！', 2); talk(L[0], 'push', {after: true}); hint('推人很快，但有三成機率自己掉東西', 'push');
   if (Math.random() < PUSH) { if (!lose('推太大力，', 99)) { hurt(5, 0); toast('推太大力，衣服扯皺了'); } }
 };
 const move = dt => {
@@ -262,12 +265,13 @@ const cp = new THREE.Vector3(), ct = new THREE.Vector3(), camT = new THREE.Vecto
 const look3 = {id: null, x: 0, y: 0};
 const showStar = () => { if (star) star.p.root.traverse(o => { if (crowd.first && mode === 'run') o.layers.disable(0); else o.layers.enable(0); }); };
 const VIEWS = ['遠景', '近景', '第一人稱'], nextView = () => { G.view = (G.view + 1) % 3; $('vw').textContent = VIEWS[G.view]; hint('視角：' + VIEWS[G.view] + (touch.on ? '。拖曳畫面轉視角' : '。滑鼠或 Q E 轉視角')); store.set('mrtview', G.view); };
+const room = (top, bottom, mid) => { const H = innerHeight, a = top ? $(top).getBoundingClientRect().bottom + 6 : 0, b = $(bottom).getBoundingClientRect().top - 8; v.cam.setViewOffset(innerWidth, H, 0, (H - a - b) / 2 * mid, innerWidth, H); return Math.max(.2, (b - a) / H); };
 const camera = (dt, snap) => {
   const c = v.cam, tall = innerHeight > innerWidth; let fov = tall ? 66 : 55;
   if (mode === 'pick') {
-    const o = at(pl.s, 0), f = face ? 1 : 0; G.fk = (G.fk ?? 0) + (f - (G.fk ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 5)); const k = G.fk, d = THREE.MathUtils.lerp(tall ? 5.6 : 4.5, tall ? 1.25 : .95, k), up = who.male ? .085 * k : 0; fov = THREE.MathUtils.lerp(36, 30, k);
-    const sw = calm ? 0 : Math.sin(G.idle * .5) * .12 * (1 - k * .4); cp.set(o.x + Math.sin(sw) * d, o.y + up + THREE.MathUtils.lerp(1.25, 1.62, k), o.z + Math.cos(sw) * d); ct.set(o.x, o.y + up + THREE.MathUtils.lerp(tall ? .62 : .98, tall ? 1.42 : 1.6, k), o.z);
-    c.position.copy(cp); c.lookAt(ct); if (tall) c.clearViewOffset(); else c.setViewOffset(innerWidth, innerHeight, innerWidth * .17, 0, innerWidth, innerHeight);
+    const o = at(pl.s, 0), f = face ? 1 : 0; G.fk = (G.fk ?? 0) + (f - (G.fk ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 5)); const k = G.fk, d = THREE.MathUtils.lerp(tall ? 5.6 : 4.5, tall ? 1.25 : .95, k), up = who.male ? .085 * k : 0; fov = THREE.MathUtils.lerp(36, 30, k); const free = tall ? room($('lead').offsetHeight ? 'lead' : 'name', 'sex', 1) : 0;
+    const sw = calm ? 0 : Math.sin(G.idle * .5) * .12 * (1 - k * .4); cp.set(o.x + Math.sin(sw) * d, o.y + up + THREE.MathUtils.lerp(1.25, 1.62, k), o.z + Math.cos(sw) * d); ct.set(o.x, o.y + up + THREE.MathUtils.lerp(tall ? .93 : .98, tall ? 1.58 : 1.6, k), o.z); if (tall) fov = 2 * Math.atan(THREE.MathUtils.lerp(2.02, .56, k) / free / 2 / d) * 180 / PI; pl.yaw = PI + (G.turn || 0);
+    c.position.copy(cp); c.lookAt(ct); if (!tall) c.setViewOffset(innerWidth, innerHeight, innerWidth * .17, 0, innerWidth, innerHeight);
   } else if (mode === 'run') {
     c.clearViewOffset(); G.camx += (pl.x - G.camx) * (1 - Math.exp(-dt * 7)); G.orb = Math.max(0, G.orb - dt / 1.5);
     // the camera stays where you point it. It swings behind her after a turn, and lines up gently in narrow passages.
@@ -296,8 +300,8 @@ const camera = (dt, snap) => {
     G.shake *= Math.exp(-dt * 7); if (G.shake > .01) { cp.x += R(-1, 1) * .05 * G.shake; cp.y += R(-1, 1) * .05 * G.shake; }
     c.position.copy(cp); c.lookAt(ct);
   } else if (mode === 'board' || mode === 'end') {
-    const sg = G.sg, k = G.ek = Math.min(1, (G.ek || 0) + dt / 3.2), e = k * k * (3 - 2 * k), d = Math.min(pl.s - SEG.orange.s0 < 3 ? 1.5 : 9, THREE.MathUtils.lerp(2.5, tall ? 1.75 : 1.5, e)), a = at(pl.s + sg * d, 6.3 - sg * .2); cp.set(a.x, a.y + THREE.MathUtils.lerp(1.45, 1.52, e), a.z); const b = at(pl.s, 6.3); ct.set(b.x, b.y + (tall ? .95 : 1.32), b.z); fov = tall ? 62 : 46; { const k = calm ? 0 : Math.min(1, G.rv / 9), t = G.idle; cp.y += Math.sin(t * 7.3) * .0022 * k; cp.x += Math.sin(t * 2.1) * .005 * k; ct.y += Math.sin(t * 5.1) * .003 * k; }
-    c.position.copy(cp); c.lookAt(ct); if (tall) c.clearViewOffset(); else c.setViewOffset(innerWidth, innerHeight, innerWidth * .19 * e, 0, innerWidth, innerHeight);
+    const sg = G.sg, k = G.ek = Math.min(1, (G.ek || 0) + dt / 3.2), e = k * k * (3 - 2 * k), d = Math.min(pl.s - SEG.orange.s0 < 3 ? 1.5 : 9, THREE.MathUtils.lerp(2.5, tall ? 1.75 : 1.5, e)), a = at(pl.s + sg * d, 6.3 - sg * .2); cp.set(a.x, a.y + THREE.MathUtils.lerp(1.45, 1.52, e), a.z); const b = at(pl.s, 6.3); ct.set(b.x, b.y + (tall ? THREE.MathUtils.lerp(1, 1.49, e) : 1.32), b.z); fov = tall ? THREE.MathUtils.lerp(62, 2 * Math.atan(1.36 / room(null, 'rank', e) / 2 / d) * 180 / PI, e) : 46; { const k = calm ? 0 : Math.min(1, G.rv / 9), t = G.idle; cp.y += Math.sin(t * 7.3) * .0022 * k; cp.x += Math.sin(t * 2.1) * .005 * k; ct.y += Math.sin(t * 5.1) * .003 * k; }
+    c.position.copy(cp); c.lookAt(ct); if (!tall) c.setViewOffset(innerWidth, innerHeight, innerWidth * .19 * e, 0, innerWidth, innerHeight);
   }
   if (Math.abs(c.fov - fov) > .05) { c.fov += (fov - c.fov) * (snap || mode !== 'run' ? 1 : 1 - Math.exp(-dt * 4)); c.updateProjectionMatrix(); }
 };
@@ -329,7 +333,7 @@ const board = d => {
 const HV = new THREE.Vector3(); // the strap nearest to a standing passenger
 const bend = n => { if (n.rig === 'sit') { sit(n.p); if (n.kind !== 'phone') lap(n.p); } else if (n.rig === 'hang') { const k = Math.sign(n.x - CX) || 1, s0 = SEG.orange.s0, c = Math.floor((n.s - s0) / 18) * 18 + s0, q = c + .75 + Math.round((n.s - c - .75) / .36) * .36, o = at(q, CX + k * .62); HV.set(o.x, o.y + 1.69, o.z); hang(n.p, HV, k * Math.sin(n.face) > 0 ? 'R' : 'L'); } };
 const boarding = dt => { // a step inside, then she turns to face the camera
-  G.bt += dt; if (G.tl?.length && G.bt > G.tl[0][0]) { const l = G.tl.shift()[1]; if (l[0] === '@') { foes.brother.speak(null); reply(l.slice(1)); } else { foes.brother.speak(l, 1e9); X.say(l, .92, 3); } }
+  G.bt += dt; if (G.tl?.length && G.bt > G.tl[0][0]) { const l = G.tl.shift()[1]; let d; if (l[0] === '@') { foes.brother.speak(null); d = reply(l.slice(1)); } else { foes.brother.speak(l, 1e9); d = X.say(l, 'b', 3); } if (G.tl.length) G.tl[0][0] = Math.max(G.tl[0][0], G.bt + d + .4); }
   const u = clamp(G.bt / .85, 0, 1), was = pl.x; pl.x += (CX - pl.x) * (1 - Math.exp(-dt * 5)); pl.real = u < 1 ? Math.abs(pl.x - was) / Math.max(dt, .001) : 0; pl.yaw += Math.atan2(Math.sin((u < .7 ? PI / 2 : G.sg > 0 ? 0 : PI) - pl.yaw), Math.cos((u < .7 ? PI / 2 : G.sg > 0 ? 0 : PI) - pl.yaw)) * Math.min(1, dt * 7);
   const k = calm ? 0 : Math.min(1, G.rv / 9), t = G.idle; crowd.sway = k * (Math.sin(t * 1.9) * .012 + Math.sin(t * 4.7) * .004) + (G.rv > .05 && G.rv < 3 && !calm ? -.02 * Math.sin(G.rv) : 0);
   const L = st.lamp(G.rd, pl.s); VOL.car.k.value = CK * (1 + L * .16);
@@ -397,7 +401,7 @@ const wear = async i => {
   if (!stars[i]) { $('go').disabled = true; stars[i] = Star3.make(L).then(s => { s.p.root.traverse(o => o.layers.enable(1)); s.blob = blob(); s.p.root.add(s.blob); v.scene.add(s.p.root); s.p.root.visible = false; s.p.play(s.F + 'idle', 0); return s; }); }
   const s = await stars[i]; if (look !== i) return; if (star && star !== s) star.p.root.visible = false; star = s; s.p.root.visible = true; s.reset(); $('go').disabled = false; $('kit').textContent = L.items.map(k => NAMES[k]).join('、');
 };
-const pickMode = () => { if (st) { G.aboard = false; st.ride(0); st.trains.or.set(90, 0); G.seg = null; } mode = 'pick'; crowd.first = false; showStar(); delete document.body.dataset.held; G.held = null; document.body.dataset.mode = 'pick'; crowd.clear(); G.trains = []; G.loose.forEach(l => v.scene.remove(l.g)); G.loose = []; Object.assign(pl, {s: -1.2, x: 0, yaw: PI, vs: 0, vx: 0, real: 0, side: 0}); G.orb = 1; G.wob = 0; star.reset(); };
+const pickMode = () => { if (st) { G.aboard = false; st.ride(0); st.trains.or.set(90, 0); G.seg = null; } mode = 'pick'; sfx.hush(); G.turn = 0; crowd.first = false; showStar(); delete document.body.dataset.held; G.held = null; document.body.dataset.mode = 'pick'; crowd.clear(); G.trains = []; G.loose.forEach(l => v.scene.remove(l.g)); G.loose = []; Object.assign(pl, {s: -1.2, x: 0, yaw: PI, vs: 0, vx: 0, real: 0, side: 0}); G.orb = 1; G.wob = 0; star.reset(); };
 const pause = (p = !paused) => { if (mode !== 'run') return; paused = p; sfx.pause(p); $('pause').hidden = !p; if (p) { freeMouse(); $('resume').focus(); } else { last = performance.now(); $('c').focus(); grabMouse(); } };
 
 const QN = ['自動', '高畫質', '順暢']; let QL = clamp(+(store.get('mrtq') ?? 0) || 0, 0, 2);
@@ -416,12 +420,13 @@ const wire = () => {
   document.addEventListener('visibilitychange', () => { if (document.hidden) sfx.pause(true); else if (!paused) sfx.pause(false); });
   if (matchMedia('(pointer: coarse)').matches) { touch.on = true; document.body.classList.add('touch'); }
   addEventListener('touchstart', () => { touch.on = true; document.body.classList.add('touch'); }, {passive: true, once: true});
+  for (const t of ['pointerdown', 'touchend']) addEventListener(t, () => sfx.wake(), {passive: true, capture: true});
   G.view = clamp(+store.get('mrtview') || 0, 0, 2); $('vw').textContent = VIEWS[G.view]; $('vw').onclick = nextView;
   const cv = $('c'), locked = () => document.pointerLockElement === cv;
-  cv.addEventListener('pointerdown', e => { if (mode !== 'run') return; if (locked()) { if (G.held) touch.side = true; else if (G.near) touch.pick = true; return; } if (look3.id) return; look3.id = e.pointerId || 1; look3.x = e.clientX; look3.y = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch (_) { } });
-  cv.addEventListener('pointerup', e => { if (locked()) touch.side = touch.pick = false; else if (e.pointerType === 'mouse') grabMouse(); });
+  cv.addEventListener('pointerdown', e => { if (mode !== 'run' && mode !== 'pick') return; if (locked()) { if (G.held) touch.side = true; else if (G.near) touch.pick = true; return; } if (look3.id) return; look3.id = e.pointerId || 1; look3.x = e.clientX; look3.y = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch (_) { } });
+  cv.addEventListener('pointerup', e => { if (locked()) touch.side = touch.pick = false; else if (e.pointerType === 'mouse' && mode === 'run') grabMouse(); });
   const lookBy = (dx, dy, k) => { turnCam(dx * k); G.lp = clamp(G.lp - dy * k * .5, -.55, .6); };
-  cv.addEventListener('pointermove', e => { if (mode !== 'run' || paused) return; if (locked()) return lookBy(clamp(e.movementX, -120, 120), clamp(e.movementY, -120, 120), .0028); if (look3.id !== (e.pointerId || 1)) return; lookBy(e.clientX - look3.x, e.clientY - look3.y, touch.on ? .009 : .0075); look3.x = e.clientX; look3.y = e.clientY; });
+  cv.addEventListener('pointermove', e => { if (mode === 'pick' && look3.id === (e.pointerId || 1)) { G.turn = (G.turn || 0) + (e.clientX - look3.x) * .011; look3.x = e.clientX; look3.y = e.clientY; return; } if (mode !== 'run' || paused) return; if (locked()) return lookBy(clamp(e.movementX, -120, 120), clamp(e.movementY, -120, 120), .0028); if (look3.id !== (e.pointerId || 1)) return; lookBy(e.clientX - look3.x, e.clientY - look3.y, touch.on ? .009 : .0075); look3.x = e.clientX; look3.y = e.clientY; });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(t, e => { if (look3.id === (e.pointerId || 1)) { look3.id = null; G.lk = 0; } });
   document.addEventListener('pointerlockchange', () => { if (locked()) { look3.id = null; hint('移動滑鼠就能轉視角，按 Esc 放開滑鼠'); return; } touch.side = touch.pick = false; if (!freeMouse.own && mode === 'run' && !paused) hint('滑鼠放開了。點一下畫面，再用滑鼠轉視角'); freeMouse.own = false; });
   const pk = $('pk'); pk.onpointerdown = e => { e.preventDefault(); touch.pick = true; }; pk.onpointerup = pk.onpointercancel = pk.onpointerleave = () => { touch.pick = false; };

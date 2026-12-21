@@ -1,8 +1,8 @@
-// All sound is synthesised here; spoken lines use the computer's own Chinese voice.
+// All sound is synthesised here; spoken lines are recordings (assets/voice.json).
 import {Player, TRACKS} from './music.js';
 export {TRACKS};
 const MUSIC = .38;
-let ac, master, fx, wet, amb, ambF, hum, walla, mus, musF, duck, player, timer, nb, muted = false, track = 0, foot = 1;
+let ac, master, fx, wet, amb, ambF, hum, walla, mus, musF, duck, player, timer, nb, muted = false, held = false, track = 0, foot = 1;
 const noiseBuf = c => { const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = l * .6 + (Math.random() * 2 - 1) * .4; d[i] = l; } return b; };
 const R = (a, b) => a + Math.random() * (b - a);
 const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); };
@@ -25,51 +25,61 @@ export const renderWalla = async (rate = 24000, n = 26) => {
   const out = await c.startRendering(); for (let k = 0; k < 2; k++) { const d = out.getChannelData(k); for (let i = 0; i < d.length; i++) d[i] *= 3.2; } return out;
 };
 
-// ---- spoken lines
-let voices = []; const findVoices = () => { try { const all = speechSynthesis.getVoices(), tw = all.filter(v => /zh[-_](TW|Hant-TW)/i.test(v.lang)); voices = tw.length ? tw : all.filter(v => /^(zh|cmn)/i.test(v.lang) && !/HK|yue/i.test(v.lang)); } catch (e) { } };
-findVoices(); try { speechSynthesis.addEventListener('voiceschanged', findVoices); } catch (e) { }
-const MALE = /Zhiwei|YunJhe|Yunxi|Yunyang|Yunjian|Kangkang|Male|男/i;
-let prio = -1, until = 0, seq = 0;
+// ---- spoken lines: recorded clips, so every phone and computer says the same thing. Key: role|text
+const bank = {}, clip = {}, live = new Set(); let vox, prio = -1, until = 0, seq = 0;
+const bankIn = fetch('assets/voice.json').then(r => r.json()).then(j => Object.assign(bank, j)).catch(e => console.warn('voice', e));
+const getClip = k => clip[k] ||= (async () => {
+  await bankIn; if (!bank[k]) { console.warn('no voice', k); return null; } const b = await ac.decodeAudioData(Uint8Array.from(atob(bank[k]), c => c.charCodeAt(0)).buffer);
+  // trim the silence at both ends and bring every line to the same loudness
+  const d = b.getChannelData(0); let hi = 0, a = 0, z = d.length - 1; for (let i = 0; i < d.length; i++) hi = Math.max(hi, Math.abs(d[i])); while (a < z && Math.abs(d[a]) < hi * .03) a++; while (z > a && Math.abs(d[z]) < hi * .03) z--;
+  const r = b.sampleRate, at = Math.max(0, a / r - .02); return clip[k].c = {b, at, len: Math.min(b.duration, z / r + .06) - at, g: .9 / (hi || 1)};
+})().catch(e => { console.warn('voice', k, e); return null; });
 const quiet = on => { if (duck) duck.gain.setTargetAtTime(on ? (prio > 2 ? .22 : .45) : 1, ac.currentTime, on ? .05 : .3); };
-// level: 0 chatter (only when nobody speaks), 1 announcements, 2 somebody talking to you, `after` waits its turn
-const speak = (t, {pitch = 1, rate = 1, male = false, level = 1, after = false, polite = false, pan = 0, vol = 1} = {}) => {
-  if (muted) return; const now = performance.now(), busy = now < until; if (busy && !after && (level < prio || level === 0)) return;
+const hush = () => { hush.id = seq + 1; for (const s of live) { try { s.g.gain.setTargetAtTime(0, ac.currentTime, .015); s.s.stop(ac.currentTime + .08); } catch (e) { } } live.clear(); seq++; until = 0; prio = -1; if (duck) quiet(false); };
+// level: 0 chatter (only when nobody speaks), 1 announcements, 2 somebody talking to you, 3 the brother and your answers: never dropped, they take turns.
+// `cut` speaks at once, `after` waits its turn. Returns how many seconds until the line is over.
+const speak = (t, {role = 'm', rate = 1, level = 1, after = false, cut = false, polite = false, pan = 0, vol = 1} = {}) => {
+  if (!ac) return 0; const k = role + '|' + t, c = clip[k]?.c, now = ac.currentTime; let busy = now < until; if (busy && !cut && !after && (level < prio || level === 0)) return 0;
   // two people snapping at once: the first finishes, the second is a grumble on top
-  if (busy && polite && !after && level === prio) { if (ac) mumble(ac, out(pan), ac.currentTime, Math.min(1.1, .25 + t.length * .1), male ? 118 * pitch : 215 * pitch, .3, {k: male ? 1 : 1.15}); return; }
-  if (busy && level > 2 && prio > 2 && until - now > 500) return;
-  const len = 450 + t.length * 270 / rate; prio = level; until = (after && busy ? until : now) + len; const id = ++seq;
-  if (!voices.length) { if (ac) { const at = ac.currentTime + (after && busy ? (until - len - now) / 1000 : 0); mumble(ac, out(pan), at, len / 1000 - .2, male ? 115 * pitch : 205 * pitch, .5 * vol, {k: male ? 1 : 1.15}); } return; }
-  try {
-    const S = speechSynthesis, men = voices.filter(v => MALE.test(v.name)), women = voices.filter(v => !MALE.test(v.name)), pool = male ? (men.length ? men : voices) : (women.length ? women : voices), u = new SpeechSynthesisUtterance(t.replace(/妳/g, '你').replace(/～/g, '，')); u.voice = level > 2 && (pool.find(v => /YunJhe/i.test(v.name)) || pool.find(v => /Zhiwei/i.test(v.name))) || pool[Math.floor(pitch * 97) % pool.length]; u.lang = u.voice.lang; u.volume = vol; u.rate = rate; u.pitch = Math.max(.1, Math.min(2, male && !men.length ? pitch * .55 : pitch));
-    u.onstart = () => quiet(true); u.onend = u.onerror = () => { if (id === seq) { until = 0; prio = -1; quiet(false); } };
-    if (!after && (S.speaking || S.pending)) { S.cancel(); setTimeout(() => { if (id === seq || after) S.speak(u); }, 40); } else setTimeout(() => S.speak(u), after ? 60 : 0);
-  } catch (e) { }
+  if (busy && polite && !after && !cut && level < 3 && level === prio) { const low = role === 'm' || role === 'u'; mumble(ac, out(pan), now, Math.min(1.1, .25 + t.length * .1), low ? 118 : 215, .3, {k: low ? 1 : 1.15}); return 0; }
+  if (busy && (cut || !after && !(level > 2 && prio > 2))) { hush(); busy = false; }
+  const at = (busy ? until + .12 : now + .02), len = (c ? c.len : .3 + t.length * .2) / rate, id = ++seq; prio = level; until = at + len;
+  getClip(k).then(c => {
+    if (!c || id < hush.id) return; const s = ac.createBufferSource(), g = ac.createGain(), when = Math.max(at, ac.currentTime), me = {s, g}; s.buffer = c.b; s.playbackRate.value = rate; g.gain.value = c.g * vol; s.connect(g); if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(vox); } else g.connect(vox);
+    if (id === seq) until = when + c.len / rate; s.start(when, c.at, c.len); live.add(me); if (when - ac.currentTime < .1) quiet(true); else setTimeout(() => { if (live.has(me)) quiet(true); }, (when - ac.currentTime) * 1000);
+    s.onended = () => { live.delete(me); sfx.said++; if (id === seq) { prio = -1; quiet(false); } };
+  });
+  return until - now;
 };
 
 export const sfx = {
+  said: 0,
   start() {
     if (ac) { ac.resume(); return; }
+    // iPhone: play even when the ring switch is on silent
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
     try {
       ac = new (window.AudioContext || window.webkitAudioContext)(); nb = noiseBuf(ac); master = ac.createGain(); master.gain.value = muted ? 0 : 1.15; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 12; lim.attack.value = .003; lim.release.value = .18; master.connect(lim).connect(ac.destination);
       // effects ring a little in the tiled halls
-      fx = ac.createGain(); fx.connect(master); const cv = ac.createConvolver(), ir = ac.createBuffer(2, ac.sampleRate * 1.5, ac.sampleRate); for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); let l = 0; for (let i = 0; i < d.length; i++) { l = l * .45 + (Math.random() * 2 - 1) * .55; d[i] = l * Math.exp(-i / ac.sampleRate * 4.6); } } cv.buffer = ir; wet = ac.createGain(); wet.gain.value = .05; fx.connect(wet).connect(cv).connect(master);
+      vox = ac.createGain(); vox.gain.value = 1.25; vox.connect(master); fx = ac.createGain(); fx.connect(master); const cv = ac.createConvolver(), ir = ac.createBuffer(2, ac.sampleRate * 1.5, ac.sampleRate); for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); let l = 0; for (let i = 0; i < d.length; i++) { l = l * .45 + (Math.random() * 2 - 1) * .55; d[i] = l * Math.exp(-i / ac.sampleRate * 4.6); } } cv.buffer = ir; wet = ac.createGain(); wet.gain.value = .05; fx.connect(wet).connect(cv).connect(master);
       const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; ambF = ac.createBiquadFilter(); ambF.type = 'lowpass'; ambF.frequency.value = 500; amb = ac.createGain(); amb.gain.value = .05; s.connect(ambF).connect(amb).connect(master); s.start();
       const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 58; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 220; hum = ac.createGain(); hum.gain.value = 0; o.connect(f).connect(hum).connect(master); o.start();
       duck = ac.createGain(); duck.connect(master); walla = ac.createGain(); walla.gain.value = 0; walla.connect(duck); renderWalla().then(b => { const w = ac.createBufferSource(); w.buffer = b; w.loop = true; w.connect(walla); w.start(); }).catch(() => { });
       mus = ac.createGain(); mus.gain.value = MUSIC;  musF = ac.createBiquadFilter(); musF.type = 'lowpass'; musF.frequency.value = 900; mus.connect(musF).connect(duck);
+      bankIn.then(() => Object.keys(bank).filter(k => /^(b|pf|pm)\|/.test(k)).forEach(getClip));
       player = new Player(ac, mus, nb); player.set(track); timer = setInterval(() => { if (ac.state === 'running' && track < TRACKS.length) player.run(ac.currentTime + .3); }, 90);
     } catch (e) { console.warn(e); ac = null; }
   },
-  mute(v) { muted = v; if (master) master.gain.value = v ? 0 : 1.15; if (v) try { speechSynthesis.cancel(); } catch (e) { } },
+  mute(v) { muted = v; if (master) master.gain.value = v ? 0 : 1.15; },
   get muted() { return muted; },
   get ctx() { return ac; },
-  get voices() { return voices.map(v => v.name); },
+  hush, wake() { if (ac && !held && ac.state !== 'running') ac.resume(); },
   // music: which loop (the last position is "off"), and how the scene colours it
   get track() { return track; },
   music(k) { track = k; if (!player) return; player.set(k); mus.gain.cancelScheduledValues(0); mus.gain.setTargetAtTime(k < TRACKS.length ? MUSIC : 0, ac.currentTime, .05); },
   scene(cut, vol = 1, rate = 1) { if (!ac) return; musF.frequency.setTargetAtTime(cut, ac.currentTime, .15); if (track < TRACKS.length) mus.gain.setTargetAtTime(MUSIC * vol, ac.currentTime, .2); player.rate = rate; },
   crowd(v) { if (walla) walla.gain.setTargetAtTime(v, ac.currentTime, .5); },
-  pause(p) { if (!ac) return; if (p) { ac.suspend(); try { speechSynthesis.cancel(); } catch (e) { } until = 0; prio = -1; duck.gain.value = 1; } else ac.resume(); },
+  pause(p) { held = p; if (!ac) return; if (p) ac.suspend(); else ac.resume(); },
   room(cut, vol, h) { if (!ac) return; const t = ac.currentTime; ambF.frequency.setTargetAtTime(cut, t, .6); amb.gain.setTargetAtTime(vol, t, .6); hum.gain.setTargetAtTime(h, t, .4); wet.gain.setTargetAtTime(cut > 1200 ? .05 : .32, t, .5); },
   // boots: heel, then sole. Running is harder, brighter, and she pants when she is hot.
   step(run, metal, hot) {
@@ -91,7 +101,6 @@ export const sfx = {
   kick() { noise(700, 1, .3, .003, .09); tone(1900, .06, .08, .03, 'triangle'); },
   whoosh() { noise(500, 1.1, .22, .12, .3, 'bandpass', 1700); },
   good(i) { [880, 1109, 1319][i] && tone([880, 1109, 1319][i], .16, .3, 0, 'triangle'); },
-  say(t) { speak(t, {level: 1, rate: .95, vol: .75}); },
-  call(t, pitch, level = 2) { speak(t, {level, pitch, male: pitch < 1, rate: 1.05}); },
-  person(t, o) { speak(t, {polite: true, ...o}); }
+  say(t) { return speak(t, {role: 'n', level: 1, vol: .7}); },
+  person(t, o) { return speak(t, {polite: true, ...o}); }
 };
