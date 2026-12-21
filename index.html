@@ -94,15 +94,21 @@ button:focus-visible{outline:3px solid #ffd23e;outline-offset:2px}
 .m{width:42%}.m i{display:block;height:10px;border-radius:5px;background:linear-gradient(var(--or),var(--or)) 0 0/calc(var(--v)*100%) 100% no-repeat #3a434b}
 #end td.d{color:var(--mute);font-size:14px;padding-left:12px;white-space:nowrap}#end td.n{text-align:right;font-weight:900;font-variant-numeric:tabular-nums;padding-left:10px}.n small{color:var(--mute);font-size:13px;font-weight:500}
 @media (max-aspect-ratio:1/1){
- #pick,#end{top:auto;left:0;width:100%;padding:60px 18px max(16px,env(safe-area-inset-bottom));gap:9px;background:linear-gradient(rgba(21,25,29,0),rgba(21,25,29,.92) 60px)}
- #pick h2{font-size:34px}#pick .lead{font-size:14px}#kit{display:none}.look{padding:6px 14px}.look b{font-size:17px}.look span{font-size:13px}
+ #end{top:auto;left:0;width:100%;padding:40px 18px max(16px,env(safe-area-inset-bottom));gap:8px;background:linear-gradient(rgba(21,25,29,0),rgba(21,25,29,.92) 50px)}
+ /* upright phone: name on top, controls at the bottom, the character in between */
+ #pick{left:0;width:100%;padding:max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom));gap:8px;justify-content:flex-start;pointer-events:none;background:linear-gradient(rgba(21,25,29,.86),rgba(21,25,29,0) 128px,rgba(21,25,29,0) calc(100% - 290px),rgba(21,25,29,.9) calc(100% - 210px))}
+ #pick button{pointer-events:auto}#pick h2{font-size:30px}#pick .lead{font-size:13px;line-height:1.4;margin-right:104px;margin-top:-6px}#kit,#pick .fine{display:none}
+ #opts{position:absolute;right:14px;top:max(12px,env(safe-area-inset-top));flex-direction:column;gap:6px;width:96px}#opts button{padding:4px 6px;font-size:12px;line-height:1.25;background:rgba(38,45,51,.86)}
+ #sex{margin-top:auto}#looks{grid-template-columns:repeat(3,1fr);gap:6px}.look{grid-template-columns:1fr;text-align:center;justify-items:center;padding:8px 2px;gap:1px}.look b{font-size:16px;line-height:1.3}.look span{font-size:12px;line-height:1.3}.look em{grid-area:auto;font-size:18px;line-height:1.2}
+ #go{flex:1}#pick .row{flex-wrap:nowrap}
  #rank{font-size:38px}#total{font-size:54px}#end th,#end td{padding-top:4px;padding-bottom:4px}
 }
+@media (max-aspect-ratio:1/1) and (max-height:640px){#pick{background:linear-gradient(rgba(21,25,29,.86),rgba(21,25,29,0) 70px,rgba(21,25,29,0) calc(100% - 270px),rgba(21,25,29,.9) calc(100% - 200px))}#pick .lead{display:none}#opts{flex-direction:row;width:200px}#opts button{flex:1}.look{padding:4px 2px}}
 @media (max-width:720px){
  #top{padding-left:20px;padding-right:20px}#line li span{display:none}#face{left:12px;top:42px;gap:8px}#mirror{width:84px;height:106px}#stat{width:128px;padding:8px 10px}#items{display:none}
- #board{right:12px;top:42px;padding:4px 10px}#clock{font-size:26px}#tools{right:12px;top:110px;flex-direction:column}#ql{display:none}
+ #board{right:12px;top:42px;padding:4px 10px}#clock{font-size:26px}#tools{right:12px;top:108px;display:grid;grid-template-columns:1fr 1fr;gap:6px;width:132px}#tools button{padding:0 2px;font-size:13px}#pz{grid-column:1/3}#ql,#bg{display:none}.touch #hint{bottom:238px;font-size:15px}
 }
-@media (max-height:520px) and (min-aspect-ratio:1/1){#pick{gap:7px;padding-top:8px;padding-bottom:8px}#pick h2{font-size:28px}#kit,.lead{display:none}.look{padding:4px 14px}#items{display:none}#total{font-size:46px}#rank{font-size:32px}#end{gap:6px}.fine{display:none}}
+@media (max-height:520px) and (min-aspect-ratio:1/1){#pick{gap:6px;padding-top:8px;padding-bottom:8px}#pick h2{font-size:28px;position:fixed;left:max(16px,env(safe-area-inset-left));top:8px;text-shadow:0 1px 8px #15191d}#opts{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:12px}#opts button{font-size:13px;padding:4px 12px}#go{flex:1}#kit,.lead{display:none}.look{padding:4px 14px}#items{display:none}#total{font-size:46px}#rank{font-size:32px}#end{gap:6px}.fine{display:none}.touch #hint{bottom:20px;max-width:52vw;font-size:14px}}
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}
 </style>
 </head>
@@ -110,10 +116,10 @@ button:focus-visible{outline:3px solid #ffd23e;outline-offset:2px}
 <div id="load"><h1>全身而退</h1><p>打扮好了，從忠孝新生站 4 號出口進站，擠過板南線轉乘的人潮，乾乾淨淨搭上中和新蘆線。</p><div id="prog" role="progressbar" aria-label="載入進度"></div><p id="loadt">準備中</p></div>
 <canvas id="c" tabindex="0" aria-label="遊戲畫面"></canvas>
 <section id="pick" class="scr" aria-label="選造型">
- <h2>全身而退</h2>
+ <h2 id="name">全身而退</h2>
  <p class="lead" id="lead">從 4 號出口走到中和新蘆線，100 秒後發車。比誰快，也比誰到的時候衣服和妝還在。</p>
  <div id="sex" role="group" aria-label="角色"><button type="button" data-m="0" aria-pressed="true">女生</button><button type="button" data-m="1" aria-pressed="false">男生</button></div><div id="looks"></div><p id="kit"></p>
- <div class="row"><button id="go" class="big" type="button">進站</button><button id="zoom" class="plain" type="button">看妝容</button><button id="bg2" class="plain" type="button">音樂</button><button id="ql2" class="plain" type="button">畫質</button></div>
+ <div class="row"><button id="go" class="big" type="button">進站</button><button id="zoom" class="plain" type="button">看妝容</button></div><div class="row" id="opts"><button id="bg2" class="plain" type="button">音樂</button><button id="ql2" class="plain" type="button">畫質</button></div>
  <p class="fine">課堂作品，非官方。人物模型 Microsoft Rocketbox（MIT 授權）。</p>
 </section>
 <section id="hud" class="scr" aria-label="遊戲資訊">

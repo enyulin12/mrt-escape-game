@@ -4,7 +4,7 @@
 
 **[開始玩](https://enyulin12.github.io/mrt-escape-game/)**
 
-用瀏覽器就能玩的 3D 遊戲，不用安裝。第一次載入約 33 MB。
+用瀏覽器就能玩的 3D 遊戲，不用安裝。第一次載入約 35 MB。
 
 ## 玩法
 
@@ -42,5 +42,6 @@ python -m http.server 8000
 - 3D 引擎：[three.js](https://threejs.org)，MIT 授權。
 - 字型：Noto Sans TC，SIL Open Font License。
 - 車站、列車、音樂與音效以程式產生。
+- 台詞以 Windows 內建的台灣中文語音合成。
 
 課堂作品，使用 AI 協助製作。非官方，與台北捷運公司無關，角色皆為虛構。
