@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>全身而退</title>
+<meta name="claude:search" content="3D 瀏覽器遊戲：穿著 Y2K 造型，從忠孝新生站 4 號出口搭長手扶梯、過閘門、穿過板南線月台、擠轉乘樓梯，趕上中和新蘆線列車。比速度、服裝完整度與妝容。三位女生、三位男生，造型難度不同。課堂作品，非官方。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#15191d;--ink2:#262d33;--paper:#f4f5f3;--mute:#b4bdc3;--bl:#0c66b3;--or:#f59a1b;--red:#e5483a;--ok:#5fd08a;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--paper);font:500 16px/1.5 "Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px;touch-action:manipulation}
+button:focus-visible{outline:3px solid #ffd23e;outline-offset:2px}
+[hidden]{display:none!important}
+.big{background:var(--or);color:var(--ink);font-weight:900;font-size:19px;padding:12px 28px;border-radius:6px}
+.big:hover{background:#ffb243}.big:disabled{background:#6a6257;color:#cfc7bb;cursor:wait}
+.plain{background:var(--ink2);padding:10px 18px;border-radius:6px;font-weight:700}.plain:hover{background:#36404a}
+/* loading */
+#load{position:fixed;inset:0;background:var(--ink);display:grid;place-content:center;gap:14px;padding:24px;z-index:9;transition:opacity .5s,visibility .5s}
+.ready #load{opacity:0;visibility:hidden}
+#load h1{font-size:clamp(48px,12vw,104px);font-weight:900;line-height:1.05;letter-spacing:.02em}
+#load p{color:var(--mute);max-width:32em}
+#prog{height:8px;background:var(--ink2);border-radius:4px;overflow:hidden}
+#prog::after{content:"";display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--bl) 50%,var(--or) 50%);transform:scaleX(var(--v,.02));transform-origin:0 0;transition:transform .3s}
+/* choose */
+.scr{position:fixed;visibility:hidden;opacity:0;transition:opacity .35s,visibility .35s}
+[data-mode=pick] #pick,[data-mode=run] #hud,[data-mode=end] #end{visibility:visible;opacity:1}
+#pick{right:0;top:0;bottom:0;width:min(430px,44vw);padding:clamp(18px,4vh,44px) clamp(18px,2.6vw,38px);display:flex;flex-direction:column;justify-content:center;gap:14px;background:linear-gradient(90deg,rgba(21,25,29,0),rgba(21,25,29,.88) 24%)}
+#pick h2{font-size:clamp(38px,5vw,62px);font-weight:900;line-height:1.1}
+#pick p{text-wrap:pretty}
+#sex{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(38,45,51,.92);border-radius:8px;padding:4px}#sex button{border-radius:5px;font-weight:900;color:var(--mute)}#sex button[aria-pressed=true]{background:var(--or);color:var(--ink)}
+#looks{display:grid;gap:8px}
+.look{display:grid;grid-template-columns:1fr auto;text-align:left;background:rgba(38,45,51,.92);border-radius:6px;padding:10px 16px;align-items:center;border:2px solid transparent}
+.look b{font-size:19px;font-weight:900}.look span{grid-column:1;color:var(--mute);font-size:14px}.look em{grid-area:1/2/3/3;font-style:normal;font-weight:900;font-size:22px;font-variant-numeric:tabular-nums}
+.look:hover{background:#36404a}.look[aria-pressed=true]{background:var(--paper);color:var(--ink);border-color:var(--or)}.look[aria-pressed=true] span{color:#4a545c}
+#kit{font-size:14px;color:var(--mute);min-height:3em}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.fine{font-size:13px;color:var(--mute)}
+/* in play */
+#hud{inset:0;pointer-events:none}
+#hud button{pointer-events:auto}
+#top{position:absolute;left:0;right:0;top:0;padding:12px max(28px,env(safe-area-inset-right)) 34px max(28px,env(safe-area-inset-left));background:linear-gradient(rgba(21,25,29,.82),rgba(21,25,29,0))}
+#line{list-style:none;position:relative;height:6px;margin:6px 0 0;padding:0;border-radius:3px;background:linear-gradient(90deg,var(--bl) 0 74%,var(--or) 80%)}
+#line li{position:absolute;top:-4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#fff;border:3px solid var(--bl)}
+#line li.o{border-color:var(--or)}
+#line li span{position:absolute;top:15px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;font-weight:700}
+#line li:first-child span{left:-7px;transform:none}
+#me{position:absolute;top:-7px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#ffd23e;border:4px solid var(--ink)}
+#face{position:absolute;left:20px;top:64px;display:flex;gap:12px;align-items:flex-start}
+#mirror{width:116px;height:146px;border-radius:8px;box-shadow:0 0 0 4px var(--ink)}
+#stat{width:168px;display:grid;gap:7px;background:rgba(21,25,29,.8);border-radius:8px;padding:10px 12px}
+.b{font-size:14px;font-weight:700;display:grid;grid-template-columns:2.4em 1fr;align-items:center;gap:8px}
+.b::after{content:"";height:9px;border-radius:5px;background:linear-gradient(var(--c),var(--c)) 0 0/calc(var(--v,1)*100%) 100% no-repeat #3a434b}
+#b1{--c:#7cc0ff}#b2{--c:#ff93bd}#b3{--c:#f2a65a}.b.warn{color:#ff9d8f}.b.warn::after{--c:var(--red)}
+#items{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:2px 9px;font-size:13px;line-height:1.45}
+#items .lost{color:#8e989f;text-decoration:line-through}
+#board{position:absolute;right:20px;top:64px;background:#0c0a08;border:3px solid #3a434b;border-radius:6px;padding:6px 14px;color:#ff8a2b;text-align:right;font-weight:700;font-size:14px}
+#clock{display:block;font-size:34px;line-height:1.1;font-weight:900;font-variant-numeric:tabular-nums}
+#board.warn{color:#ff5a48}
+#tools{position:absolute;right:20px;top:148px;display:flex;gap:8px}#tools button{background:rgba(21,25,29,.8);border-radius:6px;padding:0 14px;font-size:14px;font-weight:700}
+#toast,#hint{position:absolute;left:50%;transform:translateX(-50%);opacity:0;transition:opacity .18s;text-align:center;border-radius:6px;font-weight:900;width:max-content;max-width:min(88vw,680px)}
+#toast{top:27%;font-size:clamp(19px,2.6vw,27px);padding:8px 20px}#toast.on,#hint.on,#say.on{opacity:1}
+#toast.bad{background:var(--red);color:#fff}#toast.good{background:var(--ok);color:#0d2417}
+#hint{bottom:26px;background:rgba(21,25,29,.86);font-size:16px;font-weight:700;padding:8px 18px}
+#say{position:absolute;left:50%;top:41%;margin-left:52px;background:#fff;color:var(--ink);font-weight:900;font-size:20px;padding:5px 16px;border-radius:16px 16px 16px 2px;opacity:0;transition:opacity .12s}
+#pad,#sidebtn{display:none;position:absolute;bottom:max(26px,env(safe-area-inset-bottom));pointer-events:auto;touch-action:none}
+.touch #pad{display:block;left:22px;width:138px;height:138px;border-radius:50%;background:rgba(21,25,29,.45);border:2px solid rgba(255,255,255,.55)}
+#nub{position:absolute;left:39px;top:39px;width:56px;height:56px;border-radius:50%;background:#fff;opacity:.88}
+.touch #sidebtn{display:block;right:24px;width:96px;height:96px;border-radius:50%;background:var(--or);color:var(--ink);font-weight:900;font-size:21px}
+.touch #hint{bottom:182px}
+#pause{position:fixed;inset:0;background:rgba(21,25,29,.8);display:grid;place-content:center;gap:16px;text-align:center;z-index:5;padding:20px}
+#pause h2{font-size:40px;font-weight:900}#pause .row{justify-content:center}
+.bub{position:fixed;left:0;top:0;background:#fff;color:var(--ink);font-weight:900;font-size:clamp(17px,2vw,22px);line-height:1.3;padding:6px 16px;border-radius:14px;width:max-content;max-width:min(84vw,460px);text-align:center;text-wrap:balance;opacity:0;pointer-events:none;z-index:2;box-shadow:0 0 0 3px var(--ink)}
+.bub.on{opacity:1}.bub::after{content:"";position:absolute;left:50%;top:100%;margin-left:-8px;border:8px solid transparent;border-top-color:#fff}
+.bub.npc{font-size:16px;padding:4px 12px;font-weight:700}
+#pk{position:fixed;left:0;top:0;z-index:2;background:rgba(21,25,29,.9);color:#ffd23e;font-weight:900;font-size:15px;padding:4px 14px;border-radius:8px;white-space:nowrap;min-height:0;pointer-events:none}
+#pk.near{background:#ffd23e;color:var(--ink);font-size:18px;min-height:44px;pointer-events:auto}
+#qte{display:none;position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:min(440px,90vw);background:rgba(21,25,29,.93);border-radius:10px;padding:14px 20px 16px;text-align:center;pointer-events:auto;touch-action:none;cursor:pointer}
+[data-held] #qte{display:block}[data-held] #hint{visibility:hidden}[data-held] #sidebtn{animation:beat .5s infinite alternate}
+#qte h3{font-size:22px;font-weight:900}#qte p{font-size:14px;color:var(--mute)}
+#qsteps{list-style:none;padding:0;margin:8px 0 12px;display:flex;justify-content:center;gap:8px}#qsteps li{flex:1;border-radius:6px;padding:4px 0;font-weight:900;background:var(--ink2);color:var(--mute)}#qsteps li.now{background:var(--paper);color:var(--ink)}#qsteps li.ok{background:var(--ok);color:#0d2417}
+#qbar{position:relative;height:26px;border-radius:13px;background:#3a434b}#qz{position:absolute;top:0;bottom:0;border-radius:13px;background:#ff93bd}#qm{position:absolute;top:-5px;bottom:-5px;width:8px;margin-left:-4px;border-radius:4px;background:#fff;box-shadow:0 0 0 2px var(--ink)}
+#qte.no{animation:shake .25s}@keyframes shake{25%{translate:-9px}75%{translate:9px}}@keyframes beat{to{scale:1.1}}
+#met{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px}#met li{background:var(--ink2);border-radius:6px;padding:6px 12px;font-size:14px;line-height:1.4}#met b{display:block;font-weight:700}#met span{font-weight:900}#met .ok span{color:var(--ok)}#met .no span{color:#ff9d8f}
+.touch #qte{bottom:190px}
+/* result */
+#end{right:0;top:0;bottom:0;width:min(470px,48vw);padding:26px clamp(20px,3vw,44px);display:flex;flex-direction:column;justify-content:center;gap:14px;background:linear-gradient(90deg,rgba(21,25,29,0),rgba(21,25,29,.92) 20%)}
+#rank{font-size:clamp(40px,5.4vw,68px);font-weight:900;line-height:1.1}
+#sum{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}#total{font-size:72px;line-height:1;font-weight:900;color:var(--or);font-variant-numeric:tabular-nums}
+#end table{width:100%;border-collapse:collapse}#end th{text-align:left;font-weight:700;white-space:nowrap;padding:7px 12px 7px 0}#end td{padding:7px 0}
+.m{width:42%}.m i{display:block;height:10px;border-radius:5px;background:linear-gradient(var(--or),var(--or)) 0 0/calc(var(--v)*100%) 100% no-repeat #3a434b}
+#end td.d{color:var(--mute);font-size:14px;padding-left:12px;white-space:nowrap}#end td.n{text-align:right;font-weight:900;font-variant-numeric:tabular-nums;padding-left:10px}.n small{color:var(--mute);font-size:13px;font-weight:500}
+@media (max-aspect-ratio:1/1){
+ #pick,#end{top:auto;left:0;width:100%;padding:60px 18px max(16px,env(safe-area-inset-bottom));gap:9px;background:linear-gradient(rgba(21,25,29,0),rgba(21,25,29,.92) 60px)}
+ #pick h2{font-size:34px}#pick .lead{font-size:14px}#kit{display:none}.look{padding:6px 14px}.look b{font-size:17px}.look span{font-size:13px}
+ #rank{font-size:38px}#total{font-size:54px}#end th,#end td{padding-top:4px;padding-bottom:4px}
+}
+@media (max-width:720px){
+ #top{padding-left:20px;padding-right:20px}#line li span{display:none}#face{left:12px;top:42px;gap:8px}#mirror{width:84px;height:106px}#stat{width:128px;padding:8px 10px}#items{display:none}
+ #board{right:12px;top:42px;padding:4px 10px}#clock{font-size:26px}#tools{right:12px;top:110px;flex-direction:column}#ql{display:none}
+}
+@media (max-height:520px) and (min-aspect-ratio:1/1){#pick{gap:7px;padding-top:8px;padding-bottom:8px}#pick h2{font-size:28px}#kit,.lead{display:none}.look{padding:4px 14px}#items{display:none}#total{font-size:46px}#rank{font-size:32px}#end{gap:6px}.fine{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}
+</style>
+</head>
+<body data-mode="load">
+<div id="load"><h1>全身而退</h1><p>打扮好了，從忠孝新生站 4 號出口進站，擠過板南線轉乘的人潮，乾乾淨淨搭上中和新蘆線。</p><div id="prog" role="progressbar" aria-label="載入進度"></div><p id="loadt">準備中</p></div>
+<canvas id="c" tabindex="0" aria-label="遊戲畫面"></canvas>
+<section id="pick" class="scr" aria-label="選造型">
+ <h2>全身而退</h2>
+ <p class="lead" id="lead">從 4 號出口走到中和新蘆線，100 秒後發車。比誰快，也比誰到的時候衣服和妝還在。</p>
+ <div id="sex" role="group" aria-label="角色"><button type="button" data-m="0" aria-pressed="true">女生</button><button type="button" data-m="1" aria-pressed="false">男生</button></div><div id="looks"></div><p id="kit"></p>
+ <div class="row"><button id="go" class="big" type="button">進站</button><button id="zoom" class="plain" type="button">看妝容</button><button id="bg2" class="plain" type="button">音樂</button><button id="ql2" class="plain" type="button">畫質</button></div>
+ <p class="fine">課堂作品，非官方。人物模型 Microsoft Rocketbox（MIT 授權）。</p>
+</section>
+<section id="hud" class="scr" aria-label="遊戲資訊">
+ <div id="top"><ol id="line"></ol></div>
+ <div id="face"><div id="mirror"></div><div id="stat"><div class="b" id="b1" role="meter" aria-label="服裝" aria-valuemin="0" aria-valuemax="100">服裝</div><div class="b" id="b2" role="meter" aria-label="妝容" aria-valuemin="0" aria-valuemax="100">妝容</div><div class="b" id="b3" role="meter" aria-label="體溫" aria-valuemin="0" aria-valuemax="100">體溫</div><ul id="items"></ul></div></div>
+ <div id="board">往迴龍發車<span id="clock">1:40</span></div>
+ <div id="tools"><button id="pz" type="button">暫停</button><button id="mu" type="button">靜音</button><button id="vw" type="button" title="換視角（V）">遠景</button><button id="bg" type="button" title="換音樂（N）">音樂</button><button id="ql" type="button" title="換畫質">畫質</button></div>
+ <div id="qte" role="group" aria-label="優雅脫身"><h3>優雅脫身</h3><p>白線走到粉紅區時，按空白鍵或點這裡</p><ol id="qsteps"></ol><div id="qbar"><i id="qz"></i><i id="qm"></i></div></div>
+ <div id="toast" role="status"></div><div id="say">借過</div><div id="hint"></div>
+ <div id="pad"><div id="nub"></div></div><button id="sidebtn" type="button">借過</button>
+</section>
+<div id="u0" class="bub"></div><div id="u1" class="bub"></div><div id="u2" class="bub"></div><div id="u3" class="bub npc"></div><div id="u4" class="bub npc"></div><div id="u5" class="bub npc"></div><button id="pk" type="button" hidden></button>
+<section id="end" class="scr" aria-label="結果">
+ <h2 id="rank"></h2><p id="rankt"></p>
+ <div id="sum"><span id="total"></span><span><b id="mul"></b><br><span id="best" class="fine"></span></span></div>
+ <table><tbody id="rows"></tbody></table>
+ <ul id="met" aria-label="這趟遇到的人"></ul>
+ <div class="row"><button id="again" class="big" type="button">再搭一次</button><button id="change" class="plain" type="button">換造型</button></div>
+</section>
+<div id="pause" hidden><h2>暫停</h2><p>拖曳滑鼠或 Q E 轉視角　W 往看的方向走　S 轉身往回<br>A D 左右　Shift 跑　空白鍵 借過推人（三成機率自己掉東西）<br>F 撿東西　V 換視角　Esc 放開滑鼠<br>N 換音樂　M 靜音</p><div class="row"><button id="resume" class="big" type="button">繼續</button><button id="quit" class="plain" type="button">回到選造型</button></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
