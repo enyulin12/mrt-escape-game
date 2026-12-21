@@ -94,6 +94,23 @@ button:focus-visible{outline:3px solid #ffd23e;outline-offset:2px}
 #end table{width:100%;border-collapse:collapse}#end th{text-align:left;font-weight:700;white-space:nowrap;padding:7px 12px 7px 0}#end td{padding:7px 0}
 .m{width:42%}.m i{display:block;height:10px;border-radius:5px;background:linear-gradient(var(--or),var(--or)) 0 0/calc(var(--v)*100%) 100% no-repeat #3a434b}
 #end td.d{color:var(--mute);font-size:14px;padding-left:12px;white-space:nowrap}#end td.n{text-align:right;font-weight:900;font-variant-numeric:tabular-nums;padding-left:10px}.n small{color:var(--mute);font-size:13px;font-weight:500}
+/* the board fills in with each drum hit */
+#total::after{content:"/100";font-size:.34em;color:var(--mute);margin-left:.15em}
+#rows tr{opacity:0;transform:translateX(46px)}#rows tr.in{opacity:1;transform:none;transition:opacity .12s,transform .22s cubic-bezier(.2,1.7,.4,1)}#rows .m i{transition:background-size .45s .06s cubic-bezier(.2,.8,.2,1)}#rows tr:not(.in) .m i{--v:0!important}
+#met li{opacity:0;transform:scale(.6)}#met li.in{opacity:1;transform:none;transition:opacity .1s,transform .2s cubic-bezier(.2,1.8,.4,1)}
+#rankt,#sum>span:last-child{opacity:0}#end.done #rankt,#end.done #sum>span:last-child{opacity:1;transition:opacity .4s .25s}
+#end:not(.done) #rank{color:var(--mute)}#end.done #rank{animation:stamp .42s cubic-bezier(.2,1.4,.4,1);transform-origin:0 60%}#end.done #total{animation:pop .5s}
+@keyframes stamp{0%{transform:scale(2.6) rotate(-7deg);opacity:0}45%{opacity:1}100%{transform:none}}@keyframes pop{35%{transform:scale(1.25)}}#total{transform-origin:0 70%}
+#end.thud{animation:thud .22s}@keyframes thud{20%{transform:translate(-7px,5px)}55%{transform:translate(5px,-3px)}}
+[data-tier="3"] #rank{color:#ffd23e}[data-tier="1"] #rank{color:#9fb0c4}[data-tier="1"] #total{color:#9fb0c4}
+#pow{position:fixed;left:55%;top:24%;z-index:3;opacity:0;pointer-events:none;font-size:clamp(72px,13vw,170px);line-height:1;font-weight:900;color:#ffd23e;-webkit-text-stroke:.09em var(--ink);paint-order:stroke fill;transform:translate(-50%,-50%) rotate(-9deg)}
+/* stage lights for a good score, a grey day for a poor one */
+#disco{position:fixed;inset:-12% -20%;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(ellipse 34% 90% at 26% 0,rgba(255,60,170,.3),rgba(255,60,170,0)),radial-gradient(ellipse 34% 90% at 58% 0,rgba(50,150,255,.27),rgba(50,150,255,0)),radial-gradient(ellipse 30% 80% at 84% 0,rgba(255,200,40,.24),rgba(255,200,40,0))}
+[data-mode=end][data-tier="3"] #disco{opacity:1;animation:disco 1.84s infinite alternate ease-in-out}@keyframes disco{to{transform:translateX(11%)}}
+canvas{transition:filter 1s}[data-mode=end][data-tier="1"] #c{filter:grayscale(.72) brightness(.8)}[data-mode=end][data-tier="3"] #c{filter:saturate(1.18)}
+#pow.on{animation:pow .85s}@keyframes pow{0%{opacity:1;scale:.3}14%{opacity:1;scale:1.2}26%{scale:1}70%{opacity:1;scale:1}100%{opacity:0;scale:1.12}}
+@media (max-aspect-ratio:1/1){#pow{left:76%;top:15%;font-size:clamp(54px,15vw,110px)}}
+@media (prefers-reduced-motion:reduce){#disco{animation:none!important}#end.thud,#end.done #rank,#end.done #total,#pow.on{animation-duration:.01s}#rows tr,#met li{transform:none}}
 @media (max-aspect-ratio:1/1){
  #end{top:auto;left:0;width:100%;padding:40px 18px max(16px,env(safe-area-inset-bottom));gap:8px;background:linear-gradient(rgba(21,25,29,0),rgba(21,25,29,.92) 50px)}
  /* upright phone: name on top, controls at the bottom, the character in between */
@@ -116,6 +133,7 @@ button:focus-visible{outline:3px solid #ffd23e;outline-offset:2px}
 <body data-mode="load">
 <div id="load"><h1>全身而退</h1><p>打扮好了，從忠孝新生站 4 號出口進站，擠過板南線轉乘的人潮，乾乾淨淨搭上中和新蘆線。</p><div id="prog" role="progressbar" aria-label="載入進度"></div><p id="loadt">準備中</p></div>
 <canvas id="c" tabindex="0" aria-label="遊戲畫面"></canvas>
+<div id="disco" aria-hidden="true"></div>
 <section id="pick" class="scr" aria-label="選造型">
  <h2 id="name">全身而退</h2>
  <p class="lead" id="lead">從 4 號出口走到中和新蘆線，100 秒後發車。比誰快，也比誰到的時候衣服和妝還在。</p>
@@ -133,6 +151,7 @@ button:focus-visible{outline:3px solid #ffd23e;outline-offset:2px}
  <div id="pad"><div id="nub"></div></div><button id="sidebtn" type="button">借過</button>
 </section>
 <div id="u0" class="bub"></div><div id="u1" class="bub"></div><div id="u2" class="bub"></div><div id="u3" class="bub npc"></div><div id="u4" class="bub npc"></div><div id="u5" class="bub npc"></div><button id="pk" type="button" hidden></button>
+<div id="pow" aria-hidden="true">砰！</div>
 <section id="end" class="scr" aria-label="結果">
  <h2 id="rank"></h2><p id="rankt"></p>
  <div id="sum"><span id="total"></span><span><b id="mul"></b><br><span id="best" class="fine"></span></span></div>
