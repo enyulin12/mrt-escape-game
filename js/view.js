@@ -8,7 +8,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {SEG, at} from './path.js';
 import {VOL, REFL, volAt} from './gi.js';
-import {LITE} from './lite.js';
+import {LITE, WEAK, GPU} from './lite.js';
 
 const GRADE = {uniforms: {tDiffuse: {value: null}, t: {value: 0}}, vertexShader: 'varying vec2 u; void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `uniform sampler2D tDiffuse; uniform float t; varying vec2 u;
 void main(){ vec3 c = texture2D(tDiffuse, u).rgb; float l = dot(c, vec3(.3,.59,.11)); c = mix(vec3(l), c, 1.07); c = mix(c, c*c*(3.-2.*c), .16); vec2 q = u - .5; c *= 1. - dot(q,q) * .34; c += (fract(sin(dot(gl_FragCoord.xy + t, vec2(12.9898,78.233))) * 43758.5453) - .5) * .011; gl_FragColor = vec4(c, 1.); }`};
@@ -16,15 +16,14 @@ const REFLECT = new THREE.Vector3(), LOOK = new THREE.Vector3(), PL = new THREE.
 
 export class View {
   constructor(canvas) {
-    const r = this.r = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
+    const r = this.r = new THREE.WebGLRenderer({canvas, antialias: LITE < 2, powerPreference: 'high-performance'});
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .92; r.localClippingEnabled = true;
-    const gl = r.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), gpu = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), weak = /Intel(?!.*Arc)|Mali|Adreno|PowerVR|Apple GPU|SwiftShader|Basic Render|Radeon\(TM\) Graphics|Vega/i.test(gpu);
-    this.gpu = gpu; this.weak = weak; r.shadowMap.enabled = true; r.shadowMap.type = weak ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    const weak = WEAK; this.gpu = GPU; this.weak = weak; r.shadowMap.enabled = !LITE; r.shadowMap.type = weak ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#b9d3e6');
     this.scene.fog = new THREE.Fog('#c9d0d2', 40, 120);
     this.cam = new THREE.PerspectiveCamera(55, 1, .08, 160);
     this.hemi = new THREE.HemisphereLight('#fffaf0', '#a89f92', .9); this.scene.add(this.hemi);
-    const d = this.sun = new THREE.DirectionalLight('#fff3df', 1.5); d.castShadow = true; d.shadow.mapSize.setScalar(LITE > 1 ? 512 : weak ? 1024 : 2048);
+    const d = this.sun = new THREE.DirectionalLight('#fff3df', 1.5); d.castShadow = !LITE; d.shadow.mapSize.setScalar(LITE > 1 ? 512 : weak ? 1024 : 2048);
     Object.assign(d.shadow.camera, {left: -8, right: 8, top: 8, bottom: -8, near: .5, far: 24}); d.shadow.bias = -.0004; d.shadow.normalBias = .02; d.shadow.radius = 5;
     this.scene.add(d, d.target);
     this.auto = LITE > 1 ? 0 : weak || LITE ? 1 : 2; this.quality = this.auto; this.lock = false; this.slow = 0; this.ft = 16; this.floor = {y: 0, k: 0}; this.fine = 1; this.try = null;
@@ -48,7 +47,7 @@ export class View {
     this.size();
   }
   size() {
-    const w = innerWidth, h = innerHeight, q = this.quality, fit = (n, m) => Math.min(m, Math.sqrt(n / (w * h))), pr = Math.min(devicePixelRatio, q > 1 ? (this.weak ? 1 : fit(3.2e6, 1.5)) : q ? fit(this.weak ? .95e6 : 2.1e6, 1) : fit(.6e6, .72)) * (this.lock ? 1 : this.fine);
+    const w = innerWidth, h = innerHeight, q = this.quality, fit = (n, m) => Math.min(m, Math.sqrt(n / (w * h))), pr = Math.min(devicePixelRatio, q > 1 ? (this.weak ? 1 : fit(3.2e6, 1.5)) : q ? fit(this.weak ? .78e6 : 2.1e6, 1) : fit(.6e6, .72)) * (this.lock ? 1 : this.fine);
     this.r.setPixelRatio(pr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
     if (this.comp) { this.comp.setPixelRatio(pr); this.comp.setSize(w, h); this.gtao.enabled = q > 1 && !this.weak; } this.mrt.setSize(Math.ceil(w * pr * .5), Math.ceil(h * pr * .5));
   }

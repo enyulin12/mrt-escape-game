@@ -1,4 +1,5 @@
 // The three people who come looking for you. All original characters.
+import {pack} from './merge.js';
 import * as THREE from 'three';
 import {loadChar, clips, dress} from './chars.js';
 import {canvasOf} from './looks.js';
@@ -29,7 +30,7 @@ const garment = (p, bones, off, y0, y1, mat) => {
   const o = new THREE.SkinnedMesh(G, mat); o.position.copy(m.position); o.quaternion.copy(m.quaternion); o.scale.copy(m.scale); m.parent.add(o); o.updateMatrixWorld(true); o.bind(sk, m.bindMatrix); o.castShadow = true; o.frustumCulled = false; p.meshes.push(o); return o;
 };
 const headBox = p => { const b = new THREE.Box3(), w = V(); p.root.updateMatrixWorld(true); const y = p.bones.Head.getWorldPosition(V()).y; for (const m of p.meshes) { const n = m.geometry.attributes.position.count; for (let i = 0; i < n; i += 2) { m.getVertexPosition(i, w).applyMatrix4(m.matrixWorld); if (w.y > y + .03 && Math.abs(w.x) < .16) b.expandByPoint(w); } } return b; };
-const wear = (p, bone, o) => { p.root.add(o); o.updateMatrixWorld(true); p.bones[bone].attach(o); (p.worn ||= []).push(o); return o; };
+const wear = (p, bone, o) => { if (o.isGroup) o = pack(o); p.root.add(o); o.updateMatrixWorld(true); p.bones[bone].attach(o); (p.worn ||= []).push(o); return o; };
 
 // Turn an arm bone so that it points from its joint towards `target` (world space).
 const aim = (bone, child, target, w) => { if (w < .01) return; bone.getWorldPosition(v1); child.getWorldPosition(v2).sub(v1).normalize(); v3.copy(target).sub(v1).normalize(); q1.setFromUnitVectors(v2, v3); q3.identity().slerp(q1, w); bone.parent.getWorldQuaternion(q2); bone.quaternion.premultiply(q2).premultiply(q3).premultiply(q2.invert()); bone.updateMatrixWorld(true); };
@@ -95,7 +96,7 @@ const aunt = async scene => {
   const visor = new THREE.Group(), brim = new THREE.Mesh(new THREE.RingGeometry(.098, .215, 40, 1, PI * 1.1, PI * .8).rotateX(-PI / 2), new THREE.MeshPhysicalMaterial({color: '#2f9e6b', roughness: .1, transparent: true, opacity: .62, side: 2, clearcoat: 1})); brim.rotation.x = .45; brim.castShadow = true; visor.add(brim); const band = put(visor, new THREE.CylinderGeometry(.112, .11, .034, 40, 1, true), std('#e9f3e4', .8, 0, {side: 2}), 0, .012, 0); band.scale.z = 1.08; visor.position.set(c.x, top - .078, c.z); wear(p, 'Head', visor);
   // 茄芷袋: the red, green and blue nylon market bag
   const nylon = tex(canvas(256, 256, (g, w, h) => { const S = [['#d0243a', 34], ['#f3e9e4', 6], ['#1f5fb0', 22], ['#f3e9e4', 5], ['#1f8f5a', 26], ['#f3e9e4', 6]]; let x = 0, i = 0; while (x < w) { const [c, q] = S[i++ % S.length]; g.fillStyle = c; g.fillRect(x, 0, q, h); x += q; } g.fillStyle = 'rgba(255,255,255,.13)'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 2); }));
-  n.bags = [-1, 1].map(k => { const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({map: nylon, roughness: .55}); put(g, new THREE.BoxGeometry(.3, .29, .13), m, 0, -.36, 0); for (const z of [-.05, .05]) put(g, new THREE.TorusGeometry(.085, .007, 6, 20, PI), std('#1f5fb0', .5), 0, -.215, z).scale.y = 2.2; if (k > 0) for (let i = 0; i < 4; i++) { const q = put(g, new THREE.CylinderGeometry(.012, .017, .3, 8), std(i % 2 ? '#5f9a3a' : '#dfe8cf', .8), -.09 + i * .05, -.16, 0); q.rotation.z = R(-.3, .3); } n.root.add(g); return [g, p.bones[k < 0 ? 'R_Hand' : 'L_Hand']]; });
+  n.bags = [-1, 1].map(k => { let g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({map: nylon, roughness: .55}); put(g, new THREE.BoxGeometry(.3, .29, .13), m, 0, -.36, 0); for (const z of [-.05, .05]) put(g, new THREE.TorusGeometry(.085, .007, 6, 20, PI), std('#1f5fb0', .5), 0, -.215, z).scale.y = 2.2; if (k > 0) for (let i = 0; i < 4; i++) { const q = put(g, new THREE.CylinderGeometry(.012, .017, .3, 8), std(i % 2 ? '#5f9a3a' : '#dfe8cf', .8), -.09 + i * .05, -.16, 0); q.rotation.z = R(-.3, .3); } g = pack(g); n.root.add(g); return [g, p.bones[k < 0 ? 'R_Hand' : 'L_Hand']]; });
   n.beat = 0; n.idle = 'aunt'; n.walk = ['fwalk', 1.05];
   n.brain = (dt, pl, X) => {
     const ds = n.s - pl.s; if (ds < -16) { n.gone(); return [0, 0]; }
@@ -130,7 +131,7 @@ const uncle = async scene => {
   const red = (x, y, rx, ry, al) => { g.save(); g.globalAlpha = al; g.globalCompositeOperation = 'multiply'; g.filter = `blur(${s * .018}px)`; g.fillStyle = '#f0605a'; g.beginPath(); g.ellipse(x * s, y * s, rx * s, ry * s, 0, 0, 7); g.fill(); g.restore(); }; red(.41, .355, .055, .04, .36); red(.59, .355, .055, .04, .36); red(.5, .335, .024, .036, .42); red(.5, .2, .1, .03, .12);
   const n = new Foe(t, {...t.mats, head: Object.assign(t.mats.head.clone(), {map: tex(hd), roughness: .38})}, scene, 'uncle'), p = n.p;
   garment(p, /^(Spine|Spine1|Spine2|Pelvis|Neck|[LR]_Clavicle)$/, .017, .84, 1.56, new THREE.MeshStandardMaterial({map: tex(vestTex()), roughness: .55, side: 2, alphaTest: .5}));
-  const bot = new THREE.Group(); put(bot, new THREE.CylinderGeometry(.034, .034, .17, 20), new THREE.MeshPhysicalMaterial({color: '#3c6b35', roughness: .1, clearcoat: 1}), 0, 0, 0); put(bot, new THREE.CylinderGeometry(.013, .032, .06, 20), std('#3c6b35', .1), 0, .115, 0); put(bot, new THREE.CylinderGeometry(.013, .013, .05, 14), std('#3c6b35', .1), 0, .165, 0); put(bot, new THREE.CylinderGeometry(.0345, .0345, .08, 20), new THREE.MeshStandardMaterial({map: tex(canvas(256, 80, (g, w, h) => { g.fillStyle = '#f6efe0'; g.fillRect(0, 0, w, h); g.fillStyle = '#c4161f'; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10); g.font = `900 40px ${KAI}`; g.textAlign = 'center'; for (const x of [.25, .75]) g.fillText('米酒', w * x, 54); }))}), 0, -.02, 0); n.root.add(bot);
+  let bot = new THREE.Group(); put(bot, new THREE.CylinderGeometry(.034, .034, .17, 20), new THREE.MeshPhysicalMaterial({color: '#3c6b35', roughness: .1, clearcoat: 1}), 0, 0, 0); put(bot, new THREE.CylinderGeometry(.013, .032, .06, 20), std('#3c6b35', .1), 0, .115, 0); put(bot, new THREE.CylinderGeometry(.013, .013, .05, 14), std('#3c6b35', .1), 0, .165, 0); put(bot, new THREE.CylinderGeometry(.0345, .0345, .08, 20), new THREE.MeshStandardMaterial({map: tex(canvas(256, 80, (g, w, h) => { g.fillStyle = '#f6efe0'; g.fillRect(0, 0, w, h); g.fillStyle = '#c4161f'; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10); g.font = `900 40px ${KAI}`; g.textAlign = 'center'; for (const x of [.25, .75]) g.fillText('米酒', w * x, 54); }))}), 0, -.02, 0); bot = pack(bot); n.root.add(bot);
   n.idle = 'drunkidle'; n.walk = ['drunkwalk', .82];
   n.brain = (dt, pl, X) => {
     n.t += dt; n.pt += dt; const ds = n.s - pl.s, W = segAt(n.s).W - .5; if (ds < -14) { n.gone(); return [0, 0]; } if (n.calm > 0) n.calm -= dt;
@@ -184,8 +185,8 @@ const brother = async scene => {
   return n;
 };
 // ---- 亂竄小朋友 ------------------------------------------------------------
-// Two children playing tag. They run a figure of eight just ahead of you, so
-// they cross your line on a steady beat: let them pass, then go.
+// Two children playing tag on one side of the hall. They stay on their patch and
+// swerve when you come close, so the other side is always free.
 const kid = async (scene, name, lag, cap, bag) => {
   const t = await loadChar(name), n = new Foe(t, {...t.mats}, scene, 'kids'), p = n.p, hip = p.root.getObjectByName('Bip01'), k = hip.position.length() / 91, id = '_' + name; n.r = .15; n.kidK = k;
   for (const c of ['run', 'fidle', 'fwalk']) clips[c + id] ||= new THREE.AnimationClip(c + id, clips[c].duration, clips[c].tracks.map(q => { if (!/position$/.test(q.name)) return q; const w = q.clone(); w.values = w.values.map(v => v * k); return w; }));
@@ -196,18 +197,19 @@ const kid = async (scene, name, lag, cap, bag) => {
   const LINE = lag ? ['等我啦！', '抓到你了！', '不要跑！'] : ['來抓我啊！', '哈哈哈，抓不到！', '借過借過～']; n.beat = 0;
   n.brain = (dt, pl, X) => {
     const [a, b] = n.zone, ds = n.s - pl.s; n.t += dt; n.pt += dt; n.q = (n.q ?? 1.5 + lag * 2) - dt; if (ds < -16) { n.gone(); return [0, 0]; }
-    if (!n.seen && ds < 7) { n.seen = true; if (!lag) { X.meet('kids', '小朋友在玩鬼抓人，會一直從妳前面穿過去。等他們跑過再走'); X.say('弟弟！妹妹！不要用跑的！', 'a', 1); } }
+    if (!n.seen && ds < 7) { n.seen = true; if (!lag) { X.meet('kids', '小朋友在一邊玩鬼抓人，走另一邊就過得去'); X.say('弟弟！妹妹！不要用跑的！', 'a', 1); } }
     if (n.ph === 'oops') { n.hideMark(); if (n.pt > 1.1) n.go('idle'); return [0, 0]; }
     if (n.q < 0 && Math.abs(ds) < 8) { n.q = R(3.4, 5); const l = LINE[n.beat++ % 3]; n.speak(l, 1.5); X.kid(l, lag ? .95 : 1.08, (n.x - pl.x) * .4); }
-    const want = clamp(pl.s + 2.3, a, b); n.cs += (want - n.cs) * Math.min(1, dt * 1.1); const th = n.t * 1.32 - lag * .62, ts = n.cs + Math.sin(th * 2) * 1.5, tx = Math.sin(th) * n.wide; let vs = (ts - n.s) * 4, vx = (tx - n.x) * 4;
+    const th = n.t * .95 - lag * .7, ts = clamp(n.cs + Math.sin(th * 2) * 1.2, a, b), tx = n.cx + Math.sin(th) * n.wide, gap = Math.hypot(ds, n.x - pl.x); let vs = (ts - n.s) * 4, vx = (tx - n.x) * 4;
     for (const m of X.live()) { if (m === n || m.boss) continue; const e = n.s - m.s, d = n.x - m.x, r = Math.hypot(e, d); if (r < .55 && r > .01) { const w = (.55 - r) * 9; vs += e / r * w; vx += d / r * w; } }
-    const v = Math.hypot(vs, vx), lim = Math.min(1, 3.3 / Math.max(.01, v)); n.mark(Math.abs(ds) < 5 ? .34 : 0, 0);
-    if (Math.hypot(ds, n.x - pl.x) < .43 && X.can()) { X.smack(n, 'kids'); n.go('oops'); }
+    if (gap < 1.3 && gap > .01) { const w = (1.3 - gap) * 7; vs += ds / gap * w; vx += (n.x - pl.x) / gap * w; }
+    const v = Math.hypot(vs, vx), lim = Math.min(1, 2.3 / Math.max(.01, v)); n.mark(Math.abs(ds) < 5 ? .34 : 0, 0);
+    if (gap < .34 && !n.done && X.can()) { n.done = true; X.smack(n, 'kids'); n.go('oops'); }
     return [vs * lim, vx * lim];
   };
   return n;
 };
-const release = (F, s, a, b, wide) => F.kids.forEach((k, i) => k.spawn({s: s + i * .8, x: i ? -1 : 1, zone: [a, b], cs: s, wide, q: undefined, seen: false}));
+const release = (F, s, a, b, cx, wide) => F.kids.forEach((k, i) => k.spawn({s: s + i * .8, x: cx + (i ? -.5 : .5), zone: [a, b], cs: s, cx, wide, q: undefined, seen: false, done: false}));
 export const FOES = {kids: '亂竄小朋友',aunt: '大動作阿姨', uncle: '進香團阿伯', brother: '妳是不是我妹妹'};
 export const makeFoes = async scene => { const [a, u, b, k, l] = await Promise.all([aunt(scene), uncle(scene), brother(scene), kid(scene, 'Male_Child_01', 0, '#f6c21c', '#2f6fc4'), kid(scene, 'Female_Child_01', 1, '#f6c21c', '#e0567f')]); const F = {aunt: a, uncle: u, brother: b, kids: [k, l], all: [a, u, b, k, l]}; F.all.forEach(f => { dress(f.root, f.p.light); f.gone(); }); return F; };
 // Where they wait. Harder outfits meet them again on the orange line.
@@ -215,8 +217,7 @@ export const placeFoes = (C, F, hard) => {
   F.brother.askN = 0; F.brother.q = 0;
   C.on(SEG.esc1.s0 + 8, () => F.aunt.spawn({s: SEG.hall.s0 + 7.5, x: 0, stay: SEG.hall.s1 - 1.2}));
   C.on(SEG.hall.s0 + 3, () => F.uncle.spawn({s: SEG.conc.s0 + 22.5, x: .4, stay: GATE + 3}));
-  C.on(SEG.hall.s0 + 2, () => release(F, SEG.conc.s0 + 4, SEG.conc.s0 + 2.4, GATE - 3, 2.6));
-  C.on(SEG.blue.s0 + 11, () => release(F, SEG.blue.s0 + 23, SEG.blue.s0 + 19, SEG.blue.s1 - 6, 2.3));
+  C.on(SEG.hall.s0 + 2, () => release(F, SEG.conc.s0 + 4, SEG.conc.s0 + 2.4, GATE - 3, Math.random() < .5 ? -1.9 : 1.9, 1.1));
   C.on(SEG.esc2.s0 + 2, () => F.brother.spawn({s: SEG.blue.s0 + 13.5, x: 2.6, star: C.starHead, once: false}));
   if (hard > 1) C.on(SEG.blue.s0 + 24, () => F.aunt.spawn({s: SEG.pass.s0 + 2, x: 0, stay: SEG.pass.s1 - 1}));
   if (hard > 1.3) C.on(SEG.stair.s0 + 5, () => F.uncle.spawn({s: SEG.orange.s0 + 9.5, x: 1.6, stay: SEG.orange.s0 + 1}));

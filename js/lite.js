@@ -5,6 +5,9 @@ const phone = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || /Macintosh/.test(ua
 const died = box.get('mrtlive') === '1' || box.get('mrtsmall') === '1';
 export const LITE = q !== null ? +q : phone ? died ? 2 : 1 : 0;
 if (LITE) { box.set('mrtlive', '1'); if (LITE > 1) box.set('mrtsmall', '1'); addEventListener('pagehide', () => box.set('mrtlive', '')); addEventListener('pageshow', () => box.set('mrtlive', '1')); }
+// the graphics card, and whether it is one that shares its memory with the processor
+export const GPU = (() => { try { const g = document.createElement('canvas').getContext('webgl2'), d = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return n; } catch (e) { return ''; } })();
+export const WEAK = LITE > 0 || /Intel(?!.*Arc)|Mali|Adreno|PowerVR|Apple GPU|SwiftShader|Basic Render|Radeon\(TM\) Graphics|Vega/i.test(GPU);
 export const rest = () => new Promise(r => setTimeout(r, 0));
 
 // Shrink the pictures painted by code before they reach the graphics card.

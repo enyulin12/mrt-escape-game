@@ -2,6 +2,7 @@
 // keeps a small 3D grid that says how much light arrives there and from where.
 import * as THREE from 'three';
 import {SEG, segAt} from './path.js';
+import {WEAK} from './lite.js';
 
 export const PERIOD = 18;                        // length of one carriage plus its gangway
 // hall: [segment, x0, x1, y0, y1, forward0, forward1, cell, mean light]
@@ -61,7 +62,7 @@ export const lit = (m, vol, floor = false, own) => {
     let f = s.fragmentShader; const D = (wrap ? '#define WRAP\n' : '') + (floor ? '#define FLOOR\n' : '');
     f = f.replace('#include <common>', '#include <common>\n' + D + HEAD).replace('#include <envmap_physical_pars_fragment>', BOXP + THREE.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = inverseTransformDirection( reflectVec, viewMatrix );', 'reflectVec = inverseTransformDirection( reflectVec, viewMatrix ); reflectVec = giBox(reflectVec, vGp - gO);'));
     // slow, uneven wear so that big tiled areas never look stamped
-    if (!wrap) f = f.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+    if (!wrap && (floor || !WEAK)) f = f.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       { vec3 q = vGp - gO, an = abs(cross(dFdx(vGp), dFdy(vGp))); vec2 uv = an.y > max(an.x, an.z) ? q.xz : an.x > an.z ? q.zy : q.xy; float w = texture2D(gMac, uv * .115).r + texture2D(gMac, uv * .037 + .3).r - 1.; diffuseColor.rgb *= 1. + w * ${floor ? '.34' : '.2'}; roughnessFactor = clamp(roughnessFactor * (1. - w * ${floor ? '1.1' : '.5'}), .04, 1.); }`);
     f = f.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
       { vec3 wn = inverseTransformDirection(normal, viewMatrix), gi = giE(vGp - gO, wn); irradiance = gi; iblIrradiance = vec3(0.);

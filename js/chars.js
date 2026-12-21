@@ -53,6 +53,18 @@ export const loadChar = async name => {
   return templates[name] = {name, scene: g.scene, mats, female: name.startsWith('Female')};
 };
 
+// A person with a third of the bones, for the crowd on a phone: no fingers, no face muscles.
+const FINE = /Finger|Toe|Eye|brow|Cheek|[Ll]ip|Mouth|Jaw|Tongue|Masseter|Nose|Caninus/, fine = n => FINE.test(n) && !/R_Finger1$/.test(n), few = {};
+export const slim = t => {
+  if (t.few) return t.few; const scene = skClone(t.scene), gone = new Set();
+  scene.traverse(o => { if (o.isBone && fine(o.name)) gone.add(o); });
+  scene.traverse(o => { if (!o.isSkinnedMesh) return; const B = o.skeleton.bones, keep = B.filter(b => !gone.has(b)), to = B.map(b => { while (gone.has(b)) b = b.parent; return Math.max(0, keep.indexOf(b)); });
+    const g = new THREE.BufferGeometry(), a = o.geometry.attributes, q = a.skinIndex, s = new Uint8Array(q.count * 4); g.index = o.geometry.index; Object.assign(g.attributes, a); g.groups = o.geometry.groups; g.boundingSphere = o.geometry.boundingSphere; g.boundingBox = o.geometry.boundingBox;
+    for (let i = 0; i < q.count; i++) for (let k = 0; k < 4; k++) s[i * 4 + k] = to[q.getComponent(i, k)]; g.setAttribute('skinIndex', new THREE.BufferAttribute(s, 4)); o.geometry = g; o.bind(new THREE.Skeleton(keep, keep.map(b => o.skeleton.boneInverses[B.indexOf(b)])), o.bindMatrix); });
+  gone.forEach(b => b.removeFromParent()); return t.few = {...t, scene, few: null, slim: true};
+};
+const clipOf = (n, t) => t.slim ? few[n] ||= new THREE.AnimationClip(n, clips[n].duration, clips[n].tracks.filter(k => !fine(k.name.replace(/\.\w+$/, '')) && !/\.scale$/.test(k.name))) : clips[n];
+
 export const newLight = () => ({pE: {value: new THREE.Vector3(2.6, 2.5, 2.4)}, pD: {value: new THREE.Vector3(0, .5, 0)}});
 // everything somebody wears or carries takes the light of that person
 export const dress = (root, L) => root.traverse(o => { if (o.isMesh && !o.isSprite && o.material.isMeshStandardMaterial && !o.material.userData.gi) human(o.material, L); });
@@ -86,7 +98,7 @@ export class Person {
   }
   play(name, fade = .25, speed = 1, offset) {
     if (this.cur === name) { this.acts[name].timeScale = speed; return this.acts[name]; }
-    const a = this.acts[name] || (this.acts[name] = this.mixer.clipAction(clips[name]));
+    const a = this.acts[name] || (this.acts[name] = this.mixer.clipAction(clipOf(name, this.t)));
     a.reset();
     a.timeScale = speed;
     a.time = offset ?? Math.random() * clips[name].duration;

@@ -1,7 +1,7 @@
 // Passengers: pooled people that live in route coordinates (s, x).
 import * as THREE from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {CROWD, loadChar, Person, dress} from './chars.js';
+import {pack} from './merge.js';
+import {CROWD, loadChar, Person, dress, slim} from './chars.js';
 import {OFF, human, shine} from './gi.js';
 import {LITE, rest} from './lite.js';
 import {SEG, at, segAt, LANES, GATE, DOORS, BLUE_DOORS} from './path.js';
@@ -36,9 +36,7 @@ PROPS.suitcase = (c = pick(['#c8483f', '#2f5d8a', '#d9b23c', '#5b6067'])) => { c
 const TPL = {}, SETS = {backpack: 4, suitcase: 3};
 const propOf = (k, tint) => {
   const set = tint ? [] : TPL[k] ||= []; if (set.length < (SETS[k] || 1)) {
-    const src = PROPS[k](tint || undefined), by = new Map(), g = new THREE.Group(); src.updateMatrixWorld(true);
-    src.traverse(o => { if (!o.isMesh) return; let q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(o.matrixWorld); for (const a of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(a)) q.deleteAttribute(a); if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(q); });
-    for (const [m, l] of by) { const o = new THREE.Mesh(mergeGeometries(l), m); o.castShadow = !m.isMeshBasicMaterial; g.add(o); } set.push(g);
+    const g = pack(PROPS[k](tint || undefined)); set.push(g);
   }
   const o = pick(set).clone(true); o.traverse(q => { if (q.isMesh) q.material = q.material.clone(); }); return o;
 };
@@ -82,8 +80,8 @@ export const blob = () => { const m = new THREE.Mesh(Npc.sg, Npc.sm); m.position
 export class Crowd {
   static async make(scene, onLoad) {
     const C = new Crowd(); C.scene = scene; C.all = []; C.foes = []; C.triggers = [];
-    const T = []; await Promise.all(CROWD.map(async n => { const t = await loadChar(n); T.push(t); onLoad?.(); }));
-    for (let round = 0; round < (LITE ? 5 : 4); round++) for (const [i, t] of T.entries()) {
+    const T = []; await Promise.all(CROWD.map(async n => { const t = await loadChar(n); T.push(LITE ? slim(t) : t); onLoad?.(); }));
+    for (let round = 0; round < (LITE ? 4 : 3); round++) for (const [i, t] of T.entries()) {
       let mats = t.mats; if (round) { t.alt ||= {...t.mats, body: Object.assign(t.mats.body.clone(), {map: recolour(t.mats.body.map, R(1.6, 4.4))})}; mats = round === 1 ? t.alt : (i + round) % 2 ? t.mats : t.alt; }
       const n = new Npc(t, mats); scene.add(n.root); C.all.push(n);
     }
@@ -98,8 +96,8 @@ export class Crowd {
   }
   clear() { for (const n of this.all) { n.live = false; n.root.visible = false; } for (const f of this.foes) f.gone(); this.triggers = []; }
   get live() { return this.all.concat(this.foes).filter(n => n.live); }
-  // passengers of the station: one in five stays at home, two in five on a phone short of memory
-  put(o) { this.nth = (this.nth || 0) + 1; if (!o.tag && !(this.nth % 5 && (LITE < 2 || this.nth % 5 !== 2))) return null; return this.add(o); }
+  // passengers of the station: a third of the planned rush hour stays at home, half of it on a phone short of memory
+  put(o) { if (o.tag !== 'stuck') { const k = (this.nth || 0) + (LITE > 1 ? .5 : .64); this.nth = k % 1; if (k < 1) return null; } return this.add(o); }
   // o: s, x, dir, v (speed), mode walk|stand|ride|path, prop, pts, face
   add(o) {
     const use = {}; for (const m of this.all) if (m.live) use[m.p.t.name] = (use[m.p.t.name] || 0) + 1;
@@ -165,7 +163,7 @@ export class Crowd {
       if (n.s < pl.s - 22 || n.s > pl.s + 46 || n.s < .2) { n.live = false; n.root.visible = false; continue; }
       const far = Math.abs(n.s - pl.s); this.pose(n, dt);
       const cd = n.root.position.distanceTo(cam.position); view(n);
-      n.lag = (n.lag || 0) + dt; if (n.root.visible && (cd < 11 || this.frame % 3 === n.p.root.id % 3)) { n.p.update(n.lag); n.lag = 0; if (far < 12) n.hold(); }
+      n.lag = (n.lag || 0) + dt; if (n.root.visible && (LITE ? this.frame % (cd < 4 ? 1 : cd < 9 ? 2 : 3) === n.p.root.id % (cd < 4 ? 1 : cd < 9 ? 2 : 3) : cd < 9 || this.frame % 3 === n.p.root.id % 3)) { n.p.update(n.lag); n.lag = 0; if (far < 12) n.hold(); }
       if (n.label && n.kind) n.label.visible = !!(pl.x < 50 && !n.used && LABEL[n.kind] && cd < 9 && cd > 1.7);
       for (const m of n.p.meshes) m.castShadow = far < near && m.userData.k !== 'opacity';
     }

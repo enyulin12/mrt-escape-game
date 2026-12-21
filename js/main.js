@@ -125,8 +125,8 @@ const X = {sfx, reply, live: () => crowd.live, kid: (t, p, pan) => sfx.person(sa
     G.cool = 1.4; G.hits++; G.stop = .35; G.met[id] = 'hit'; G.wob = (n.x > pl.x ? 1 : -1) * .3; G.shake = calm ? 0 : .7; pl.vx = Math.sign(pl.x - n.x || 1) * 3; sfx.bump();
     if (id === 'aunt') { n.speak('哎唷！小姐妳走路要看啦', 2.2); X.say('哎唷！小姐妳走路要看啦', 'a'); hurt(6, 3); if (!lose('購物袋掃到，', .9)) toast('被阿姨的購物袋掃到'); }
     else if (id === 'kids') {
-      const l = Math.random() < .5 ? '阿姨對不起！' : '哎唷！阿姨妳擋到我了'; n.speak(l, 1.8); X.say(l, 'k'); hurt(4, 0);
-      if (G.pick) { const o = G.pick.l; G.pick = null; o.vs = R(1, 2); o.vx = R(-1, 1); toast(NAMES[o.key] + '被小朋友踢走了'); } else if (!lose('小朋友撞上來，', .6)) toast('被小朋友撞到');
+      const l = Math.random() < .5 ? '阿姨對不起！' : '哎唷！阿姨妳擋到我了'; n.speak(l, 1.8); X.say(l, 'k'); hurt(2, 0);
+      if (!lose('小朋友撞上來，', .25)) toast('被小朋友撞到');
     }
     else { n.speak('歹勢歹勢…嗝', 2.2); X.say('歹勢歹勢…嗝', 'u'); sfx.splash(); star.stain('#cbbd84', 9); hurt(12, 4); toast('米酒灑到衣服上了'); }
   },
@@ -308,10 +308,18 @@ const camera = (dt, snap) => {
 };
 // live mirror in the HUD
 const mc = new THREE.PerspectiveCamera(24, .8, .05, 6); mc.layers.set(1); const MB = new THREE.Color('#aebcc4');
+// It is a small picture of its own, renewed every few frames and pasted into the big one.
+const MR = new THREE.WebGLRenderTarget(4, 4, {type: THREE.HalfFloatType, samples: 4}), MS = new THREE.Scene(), MO = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); MS.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({map: MR.texture, depthTest: false, depthWrite: false, fog: false})));
+let mirN = 0, mirR = null; addEventListener('resize', () => { mirR = null; });
 const mirror = () => {
-  const el = $('mirror'), r = el.getBoundingClientRect(); if (!r.width || mode !== 'run') return; const R3 = v.r, h = star.p.bones.Head; h.getWorldPosition(wp); const a = star.p.root.rotation.y, d = .74;
+  if (mode !== 'run') { mirR = null; return; } const r = mirR?.width && mirN % 30 ? mirR : mirR = $('mirror').getBoundingClientRect(), R3 = v.r, y = innerHeight - r.bottom; if (!r.width) return;
+  if (mirN++ % (LITE ? 6 : 3) === 0) shoot(r); const au = R3.shadowMap.autoUpdate; R3.shadowMap.autoUpdate = false;
+  R3.setScissorTest(true); R3.setViewport(r.left, y, r.width, r.height); R3.setScissor(r.left, y, r.width, r.height); R3.render(MS, MO); R3.setScissorTest(false); R3.setViewport(0, 0, innerWidth, innerHeight); R3.shadowMap.autoUpdate = au;
+};
+const shoot = r => {
+  const R3 = v.r, q = Math.min(2, devicePixelRatio), w = Math.round(r.width * q), hh = Math.round(r.height * q); if (MR.width !== w || MR.height !== hh) MR.setSize(w, hh); const h = star.p.bones.Head; h.getWorldPosition(wp); const a = star.p.root.rotation.y, d = .74;
   mc.aspect = r.width / r.height; mc.position.set(wp.x + Math.sin(a) * d, wp.y + .07, wp.z + Math.cos(a) * d); mc.lookAt(wp.x, wp.y + .035, wp.z); mc.updateProjectionMatrix();
-  const bg = v.scene.background, fog = v.scene.fog, fa = fog.near, fb = fog.far; v.scene.background = MB; fog.near = 900; fog.far = 999; R3.shadowMap.autoUpdate = false; R3.autoClear = true; R3.setScissorTest(true); const y = innerHeight - r.bottom; R3.setViewport(r.left, y, r.width, r.height); R3.setScissor(r.left, y, r.width, r.height); R3.render(v.scene, mc); R3.setScissorTest(false); R3.setViewport(0, 0, innerWidth, innerHeight); R3.shadowMap.autoUpdate = true; v.scene.background = bg; fog.near = fa; fog.far = fb;
+  const bg = v.scene.background, fog = v.scene.fog, fa = fog.near, fb = fog.far; v.scene.background = MB; fog.near = 900; fog.far = 999; R3.shadowMap.autoUpdate = false; R3.autoClear = true; R3.setRenderTarget(MR); R3.clear(); R3.render(v.scene, mc); R3.setRenderTarget(null); R3.shadowMap.autoUpdate = true; v.scene.background = bg; fog.near = fa; fog.far = fb;
 };
 
 // ---------------------------------------------------------------- ending
@@ -327,8 +335,8 @@ const board = d => {
   // benches fill up first, everybody else holds a strap
   const seats = []; for (const c of [0, 18]) for (const [a, b] of SECT) { const n = Math.floor((b - a - .5) / .455), m = SEG.orange.s0 + c + (a + b) / 2; for (let i = 0; i < n; i++) seats.push(m + (i - (n - 1) / 2) * .455); }
   const back = seats.map(s => [s, (d - s) * sg]).filter(([, k]) => k > 1.2 && k < 8.5).sort((a, b) => a[1] - b[1]); let q = 0;
-  for (const side of [-1, 1]) back.forEach(([s], i) => { if (q > 13 || (i + (side > 0 ? 1 : 0)) % 4 === 3 || i % 2 && i > 7) return; q++; put(s, side * 1.0, -side * PI / 2, {rig: 'sit', prop: (i + side) % 3 ? null : 'phone', anim: (i + side) % 3 ? undefined : null}); });
-  [[2.1, -.38, -1], ...(bro ? [] : [[1.5, .42, 1]]), [2.75, .4, 1], [3.5, -.4, -1], [4.4, .36, 1], [5.3, -.36, -1]].forEach(([a, x, f], i) => put(d - sg * a, x * (sg > 0 ? 1 : -1), f * (sg > 0 ? 1 : -1) * PI / 2, {rig: 'hang', prop: i === 2 ? 'backpack' : null}));
+  for (const side of [-1, 1]) back.forEach(([s], i) => { if (q > 9 || (i + (side > 0 ? 1 : 0)) % 4 === 3 || i % 2 && i > 7) return; q++; put(s, side * 1.0, -side * PI / 2, {rig: 'sit', prop: (i + side) % 3 ? null : 'phone', anim: (i + side) % 3 ? undefined : null}); });
+  [[2.1, -.38, -1], ...(bro ? [] : [[1.5, .42, 1]]), [2.75, .4, 1], [3.5, -.4, -1], [4.4, .36, 1]].forEach(([a, x, f], i) => put(d - sg * a, x * (sg > 0 ? 1 : -1), f * (sg > 0 ? 1 : -1) * PI / 2, {rig: 'hang', prop: i === 2 ? 'backpack' : null}));
   if (G.or) G.or.o.until = () => G.bt > 1.1; sfx.pick(); setTimeout(result, 3400);
 };
 const HV = new THREE.Vector3(); // the strap nearest to a standing passenger
