@@ -33,7 +33,7 @@ const headBox = p => { const b = new THREE.Box3(), w = V(); p.root.updateMatrixW
 const wear = (p, bone, o) => { if (o.isGroup) o = pack(o); p.root.add(o); o.updateMatrixWorld(true); p.bones[bone].attach(o); (p.worn ||= []).push(o); return o; };
 
 // Turn an arm bone so that it points from its joint towards `target` (world space).
-const aim = (bone, child, target, w) => { if (w < .01) return; bone.getWorldPosition(v1); child.getWorldPosition(v2).sub(v1).normalize(); v3.copy(target).sub(v1).normalize(); q1.setFromUnitVectors(v2, v3); q3.identity().slerp(q1, w); bone.parent.getWorldQuaternion(q2); bone.quaternion.premultiply(q2).premultiply(q3).premultiply(q2.invert()); bone.updateMatrixWorld(true); };
+export const aim = (bone, child, target, w) => { if (w < .01) return; bone.getWorldPosition(v1); child.getWorldPosition(v2).sub(v1).normalize(); v3.copy(target).sub(v1).normalize(); q1.setFromUnitVectors(v2, v3); q3.identity().slerp(q1, w); bone.parent.getWorldQuaternion(q2); bone.quaternion.premultiply(q2).premultiply(q3).premultiply(q2.invert()); bone.updateMatrixWorld(true); };
 
 // Squat down to the floor: feet stay planted, knees go forward, one hand reaches for `target`.
 export const crouch = (p, k, target) => {
@@ -64,7 +64,7 @@ export const sit = (p, drop = .4) => {
 // Hands resting on the thighs.
 export const lap = p => { const B = p.bones, a = p.root.rotation.y, f = V().set(Math.sin(a), 0, Math.cos(a)), r = V().set(Math.cos(a), 0, -Math.sin(a)); for (const [s, k] of [['L', 1], ['R', -1]]) { const T = B[s + '_Thigh'].getWorldPosition(V()).lerp(B[s + '_Calf'].getWorldPosition(V()), .62).addScaledVector(r, -k * .02); T.y += .125; hang(p, T, s, true); } };
 // One hand up in a strap.
-export const hang = (p, ring, s = 'R', low) => { const B = p.bones; p.kept ||= []; for (const n of ['_UpperArm', '_Forearm']) p.kept.push([B[s + n], B[s + n].quaternion.clone()]); p.root.updateMatrixWorld(true); const S = B[s + '_UpperArm'].getWorldPosition(V()), a = p.root.rotation.y, la = S.distanceTo(B[s + '_Forearm'].getWorldPosition(V())), lb = B[s + '_Forearm'].getWorldPosition(V()).distanceTo(B[s + '_Hand'].getWorldPosition(V())), dir = ring.clone().sub(S), d = Math.min(dir.length(), la + lb - .01); dir.normalize(); const x = (la * la - lb * lb + d * d) / (2 * d), h = Math.sqrt(Math.max(0, la * la - x * x)), out = V().set(Math.cos(a) * (s === 'R' ? -.5 : .5) + Math.sin(a) * .5, -1, -Math.sin(a) * (s === 'R' ? -.5 : .5) + Math.cos(a) * .5); if (low) out.set(Math.cos(a) * (s === 'R' ? -.7 : .7) - Math.sin(a), -.3, -Math.sin(a) * (s === 'R' ? -.7 : .7) - Math.cos(a)); out.addScaledVector(dir, -out.dot(dir)).normalize(); aim(B[s + '_UpperArm'], B[s + '_Forearm'], S.clone().addScaledVector(dir, x).addScaledVector(out, h), 1); aim(B[s + '_Forearm'], B[s + '_Hand'], ring, 1); };
+export const hang = (p, ring, s = 'R', low) => { const B = p.bones; p.kept ||= []; for (const n of ['_UpperArm', '_Forearm']) p.kept.push([B[s + n], B[s + n].quaternion.clone()]); p.root.updateMatrixWorld(true); v3.set(0, 0, 1).applyQuaternion(p.root.quaternion); const a = Math.atan2(v3.x, v3.z), S = B[s + '_UpperArm'].getWorldPosition(V()), la = S.distanceTo(B[s + '_Forearm'].getWorldPosition(V())), lb = B[s + '_Forearm'].getWorldPosition(V()).distanceTo(B[s + '_Hand'].getWorldPosition(V())), dir = ring.clone().sub(S), d = Math.min(dir.length(), la + lb - .01); dir.normalize(); const x = (la * la - lb * lb + d * d) / (2 * d), h = Math.sqrt(Math.max(0, la * la - x * x)), out = V().set(Math.cos(a) * (s === 'R' ? -.5 : .5) + Math.sin(a) * .5, -1, -Math.sin(a) * (s === 'R' ? -.5 : .5) + Math.cos(a) * .5); if (low) out.set(Math.cos(a) * (s === 'R' ? -.7 : .7) - Math.sin(a), -.3, -Math.sin(a) * (s === 'R' ? -.7 : .7) - Math.cos(a)); out.addScaledVector(dir, -out.dot(dir)).normalize(); aim(B[s + '_UpperArm'], B[s + '_Forearm'], S.clone().addScaledVector(dir, x).addScaledVector(out, h), 1); aim(B[s + '_Forearm'], B[s + '_Hand'], ring, 1); };
 
 class Foe extends Npc {
   constructor(t, mats, scene, id) {
@@ -72,7 +72,7 @@ class Foe extends Npc {
     const mk = (g, c, o) => { const m = new THREE.Mesh(g.rotateX(-PI / 2), new THREE.MeshBasicMaterial({color: c, transparent: true, opacity: o, depthWrite: false, toneMapped: false, side: 2, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4})); m.renderOrder = 4; m.visible = false; scene.add(m); return m; };
     this.disc = mk(new THREE.CircleGeometry(1, 48), '#ff4a36', .24); this.ring = mk(new THREE.RingGeometry(.94, 1, 56), '#ffd23e', .95); this.lane = mk(new THREE.PlaneGeometry(.62, 1).translate(0, .5, 0), '#ff4a36', .34);
   }
-  spawn(o) { Object.assign(this, {live: true, vs: 0, vx: 0, cur: 0, hit: 0, step: 0, used: false, sneeze: 0, wait: 0, mode: 'boss', dir: -1, yaw: null, t: 0, ph: 'idle', pt: 0, calm: 0, face: null, on: 0, lift: 0, stop: 0, kind: null, lim: null, tag: null, anim: null, point: 0, hold: null, seen: false, aboard: false, rig: null, ...o, x0: o.x}); this.root.visible = true; this.p.cur = null; this.p.mixer.stopAllAction(); this.speak(null); }
+  spawn(o) { Object.assign(this, {live: true, vs: 0, vx: 0, cur: 0, hit: 0, step: 0, used: false, sneeze: 0, wait: 0, mode: 'boss', dir: -1, yaw: null, t: 0, ph: 'idle', pt: 0, calm: 0, face: null, on: 0, lift: 0, stop: 0, kind: null, lim: null, tag: null, anim: null, point: 0, hold: null, seen: false, aboard: false, rig: null, act: null, actAfter: null, ...o, x0: o.x}); this.root.visible = true; this.p.cur = null; this.p.mixer.stopAllAction(); this.speak(null); }
   // the mixer only rewrites bones that change, so put back what we bent last frame
   pre() { while (this.kept.length) { const [b, q] = this.kept.pop(); b.quaternion.copy(q); } }
   aim(b, c, t, w) { if (w < .01) return; const B = this.p.bones; this.kept.push([B[b], B[b].quaternion.clone()]); aim(B[b], B[c], t, w); }
@@ -168,7 +168,7 @@ const brother = async scene => {
   n.askN = 0; n.idle = 'midle'; n.walk = ['mfast', 1.5]; n.runner = ['run', 2.77];
   const ask = X => { const i = n.askN; n.askN = i + 1 < ASK.length ? i + 1 : LOOP; const l = ASK[i]; if (l[0] === '@') { n.speak(null); n.q = Math.max(1.5, X.reply(l.slice(1)) + .3); return; } n.q = 1.2 + l.length * .17; n.q = Math.max(n.q, X.say(l, 'b', 3) + .35); n.speak(l, n.q); }, to = s => clamp(s, -3.4, 3.4);
   n.brain = (dt, pl, X) => {
-    n.t += dt; n.pt += dt; n.q = (n.q || 0) - dt; const P = n.ph; if (P === 'train') { n.point += (1 - n.point) * Math.min(1, dt * 3); return [0, 0]; }
+    if (n.act) return n.act(dt); n.t += dt; n.pt += dt; n.q = (n.q || 0) - dt; const P = n.ph; if (P === 'train') { n.point += (1 - n.point) * Math.min(1, dt * 3); return [0, 0]; }
     const ds = n.s - pl.s, dx = pl.x - n.x; n.face = P === 'idle' ? PI : Math.atan2(dx, -ds); const want = P === 'rush' || P === 'block' || P === 'chase' || P === 'held' ? 1 : 0; n.point += (want - n.point) * Math.min(1, dt * 8);
     if (P === 'idle') { if (ds < 7.5) { n.go('rush'); if (!n.seen) { n.seen = true; X.meet('brother', '他會跟著妳左右擋。先晃一邊，再切另一邊'); } if (n.q < 0 || !n.askN) ask(X); } return [0, 0]; }
     if (P === 'rush') { const gs = pl.s + 1.9 - n.s; if (Math.hypot(gs, dx) < .55 || n.pt > 2.5) n.go('block'); return [to(gs * 4), to(dx * 3)]; }
@@ -179,7 +179,7 @@ const brother = async scene => {
     if (ds < -12) n.gone(); return [0, 0];
   };
   n.after = () => { // the point: arm out, index finger out, the other fingers curled
-    const w = n.point; if (w < .02) return; const a = n.root.rotation.y, B = p.bones, T = V(); if (n.star) { n.star.getWorldPosition(T); T.y -= n.ph === 'held' ? .32 : .04; } else { B.R_UpperArm.getWorldPosition(T); T.x += Math.sin(a) * 2; T.z += Math.cos(a) * 2; }
+    if (n.actAfter) n.actAfter(); const w = n.point; if (w < .02) return; const a = n.root.rotation.y, B = p.bones, T = V(); if (n.star) { n.star.getWorldPosition(T); T.y -= n.ph === 'held' ? .32 : .04; } else { B.R_UpperArm.getWorldPosition(T); T.x += Math.sin(a) * 2; T.z += Math.cos(a) * 2; }
     n.aim('R_UpperArm', 'R_Forearm', T, w); n.aim('R_Forearm', 'R_Hand', T, w); n.aim('R_Hand', 'R_Finger1', T, w); if (n.ph !== 'held') for (const f of [2, 3, 4]) for (const k of ['', '1', '2']) n.bend('R_Finger' + f + k, 0, 0, 1, n.curl * w);
   }; n.curl = -1.3;
   return n;

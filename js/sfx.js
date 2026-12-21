@@ -101,6 +101,15 @@ export const sfx = {
   kick() { noise(700, 1, .3, .003, .09); tone(1900, .06, .08, .03, 'triangle'); },
   whoosh() { noise(500, 1.1, .22, .12, .3, 'bandpass', 1700); },
   good(i) { [880, 1109, 1319][i] && tone([880, 1109, 1319][i], .16, .3, 0, 'triangle'); },
+  // the score board: three drum hits that climb, one big one, and what follows
+  deng(i = 0) { const f = [98, 123, 147, 165][i] || 98; tone(f, .75, .5, 0, 'triangle', 0, f * .72); tone(f * 4, .16, .5, 0, 'sawtooth', 0, f * 3.98); tone(f * 6, .1, .4); noise(180, .8, .8, .002, .16, 'lowpass'); noise(3200, .8, .16, .001, .07); },
+  roll(d) { for (let t = 0; t < d; t += .055) noise(1900, .8, .05 + .16 * t / d, .002, .045, 'bandpass', 0, 0, t); },
+  slam(k) { tone(82, 1, .9, 0, 'triangle', 0, 34); noise(150, .7, 1, .002, .5, 'lowpass'); noise(5200, .5, .3, .002, 1.1, 'highpass'); const C = [[], [147, 175, 208], [262, 330, 392], [262, 330, 392, 523, 659]][k]; for (const f of C) { tone(f, .13, k > 2 ? 1.5 : .9, 0, 'sawtooth'); tone(f * 2, .06, 1.1); }
+    if (k > 2) [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .15, .5, .3 + i * .085, 'triangle')); if (k === 1) [[233, .35], [220, .8], [208, 1.25], [196, 1.7]].forEach(([f, at], i) => tone(f, .2, i > 2 ? 1.3 : .4, at, 'sawtooth', 0, f * (i > 2 ? .84 : .97))); },
+  punch() { tone(170, 1, .3, 0, 'sine', 0, 38); noise(1500, .6, 1, .001, .1, 'bandpass', 420); noise(200, .7, 1, .002, .3, 'lowpass'); tone(380, .2, 1.05, .08, 'sine', 0, 1900); },
+  party() { if (player && track < TRACKS.length) { player.i = 64; player.next = 0; } },
+  // where the music is inside its beat, so that people can dance to it
+  pulse() { if (!ac || ac.state !== 'running' || !player || track >= TRACKS.length) return null; const bpm = TRACKS[track].bpm * player.rate, p = (player.i - (player.next - ac.currentTime) * bpm / 15) / 4; return {bpm, phase: p - Math.floor(p)}; },
   say(t) { return speak(t, {role: 'n', level: 1, vol: .7}); },
   person(t, o) { return speak(t, {polite: true, ...o}); }
 };
